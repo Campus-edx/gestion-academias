@@ -129,6 +129,14 @@ class AlumnosController extends Controlador
             return back()->withInput()->withErrors(['general' => $this->mensajeError($e)]);
         }
 
+        // NUEVO (mejora 3A): si se ha pulsado "Guardar y crear otro", se vuelve al formulario vacío
+        // para seguir dando de alta, con un mensaje verde que dice a quién se acaba de guardar.
+        if ($request->boolean('crear_otro')) {
+            return redirect()->route('alumnos.create')
+                ->with('success', 'Alumno ' . $datosPersona['nombre'] . ' ' . $datosPersona['apellidos']
+                    . ' dado de alta. Ya puedes crear el siguiente.');
+        }
+
         // 4. Volver al listado con un mensaje verde.
         return redirect()->route('alumnos.index')->with('success', 'El alumno se ha dado de alta correctamente.');
     }
