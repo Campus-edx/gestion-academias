@@ -257,6 +257,7 @@ a.btn-danger:hover {
   display: flex;
   flex-direction: column;
   padding: 20px 14px;
+  overflow-y: auto;   /* NUEVO: si el menú no cabe en la pantalla, se desplaza él solo */
 }
 .sidebar-brand {
   display: flex;
