@@ -16,7 +16,7 @@ class CursoEquipamientoController extends Controlador
     public function store(Request $request, Cursos $curso): RedirectResponse
     {
         // Seguridad: solo cursos de la empresa del usuario.
-        abort_if((int) $curso->empresa_id !== (int) $request->user()->empresa_id, 404);
+        $this->abortarSiNoEsMiEmpresa($curso->empresa_id);
 
         $datos = $request->validateWithBag('equipamiento', [
             'equipamiento_id' => ['required', 'integer', 'exists:equipamientos,id'],
@@ -48,7 +48,7 @@ class CursoEquipamientoController extends Controlador
     // QUITAR (ruta DELETE /cursos/{curso}/equipamiento/{cursoEquipamiento}).
     public function destroy(Request $request, Cursos $curso, CursoEquipamiento $cursoEquipamiento): RedirectResponse
     {
-        abort_if((int) $curso->empresa_id !== (int) $request->user()->empresa_id, 404);
+        $this->abortarSiNoEsMiEmpresa($curso->empresa_id);
         abort_if((int) $cursoEquipamiento->curso_id !== (int) $curso->id, 404);
 
         $cursoEquipamiento->delete();

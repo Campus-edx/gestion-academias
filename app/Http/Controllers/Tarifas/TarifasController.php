@@ -156,19 +156,21 @@ class TarifasController extends Controlador
     // COALESCE(a, b) = "a si no está vacío; si no, b".
     private function tarifasDeMiEmpresa(Request $request): Builder
     {
-        return Tarifas::query()
+        $consulta = Tarifas::query()
             ->leftJoin('curso_modulo as cm', 'cm.id', '=', 'tarifas.curso_modulo_id')
             ->leftJoin('modulos as m', 'm.id', '=', 'cm.modulo_id')
             ->join('cursos as c', fn ($union) => $union->on('c.id', '=', DB::raw('COALESCE(tarifas.curso_id, cm.curso_id)')))
-            ->where('c.empresa_id', $request->user()->empresa_id)
             ->select('tarifas.*', 'c.nombre as curso', 'm.nombre as modulo');
+
+        // Solo los cursos de mi empresa; el administrador general (sin empresa), los de todas.
+        return $this->soloMiEmpresa($consulta, 'c.empresa_id');
     }
 
     // Los cursos de mi empresa (para el filtro). Son de la Persona 2: consulta sencilla, sin su modelo.
+    // El administrador general (sin empresa) ve los de todas.
     private function misCursos(Request $request)
     {
-        return DB::table('cursos')
-            ->where('empresa_id', $request->user()->empresa_id)
+        return $this->soloMiEmpresa(DB::table('cursos'), 'empresa_id')
             ->orderBy('nombre')
             ->get(['id', 'nombre']);
     }

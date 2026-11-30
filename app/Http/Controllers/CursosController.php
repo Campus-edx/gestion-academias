@@ -21,18 +21,22 @@ class CursosController extends Controlador
     // LISTADO de los cursos de la empresa del usuario (ruta GET /cursos).
     public function index(Request $request): View
     {
-        $cursos = Cursos::query()
+        $consulta = Cursos::query()
             // La vista v_cursos_horas calcula las horas totales de cada curso (suma de sus módulos).
             // leftJoin: también salen los cursos que aún no tienen módulos (con 0 horas).
             ->leftJoin('v_cursos_horas as h', 'h.curso_id', '=', 'cursos.id')
             ->select('cursos.*', 'h.horas_totales', 'h.modulos as numero_modulos')
-            ->with('categoria')
-            // Cada empresa ve sus cursos.
-            ->where('cursos.empresa_id', $request->user()->empresa_id)
-            ->orderBy('cursos.nombre')
-            ->get();
+            ->with(['categoria', 'empresa'])
+            ->orderBy('cursos.nombre');
 
-        return view('cursos.index', ['cursos' => $cursos]);
+        // Cada empresa ve sus cursos; el administrador general (sin empresa), todos.
+        $cursos = $this->soloMiEmpresa($consulta, 'cursos.empresa_id')->get();
+
+        return view('cursos.index', [
+            'cursos' => $cursos,
+            // Si ve todas las empresas, el listado enseña de qué empresa es cada curso.
+            'verEmpresa' => $this->veTodasLasEmpresas(),
+        ]);
     }
 
     // FORMULARIO VACÍO (ruta GET /cursos/crear). Valores por defecto: presencial, mínimo 3 alumnos.
@@ -46,10 +50,12 @@ class CursosController extends Controlador
     // GUARDAR uno nuevo (ruta POST /cursos).
     public function store(Request $request): RedirectResponse
     {
+        // La empresa del usuario; si no tiene (administrador general), la elegida en el formulario.
+        $empresaId = $this->empresaParaGuardar($request);
         $datos = $this->validar($request);
 
         $curso = Cursos::create($datos + [
-            'empresa_id' => $request->user()->empresa_id,
+            'empresa_id' => $empresaId,
             'persona_id_created' => $this->usuarioRolId(),
         ]);
 
@@ -62,7 +68,7 @@ class CursosController extends Controlador
     public function edit(Request $request, Cursos $curso): View
     {
         // Seguridad: solo los cursos de la empresa del usuario (si no, "no encontrado").
-        abort_if((int) $curso->empresa_id !== (int) $request->user()->empresa_id, 404);
+        $this->abortarSiNoEsMiEmpresa($curso->empresa_id);
 
         return view('cursos.formulario', $this->datosFormulario($curso));
     }
@@ -70,7 +76,7 @@ class CursosController extends Controlador
     // GUARDAR los cambios (ruta PUT /cursos/{curso}).
     public function update(Request $request, Cursos $curso): RedirectResponse
     {
-        abort_if((int) $curso->empresa_id !== (int) $request->user()->empresa_id, 404);
+        $this->abortarSiNoEsMiEmpresa($curso->empresa_id);
 
         $datos = $this->validar($request);
 
@@ -84,6 +90,8 @@ class CursosController extends Controlador
     {
         return [
             'curso' => $curso,
+            // Desplegable "Empresa": solo al crear y si el usuario no tiene empresa (administrador general).
+            'empresas' => $curso->exists ? collect() : $this->empresasParaElegir(),
             'categorias' => CategoriasCurso::query()
                 ->where(fn ($q) => $q->where('activo', true)->orWhere('id', $curso->categoria_curso_id))
                 ->orderBy('nombre')->get(),

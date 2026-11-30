@@ -38,6 +38,12 @@ class Cursos extends Model
         ];
     }
 
+    // Su empresa: $curso->empresa->razon_social (la usa el listado del administrador general).
+    public function empresa(): BelongsTo
+    {
+        return $this->belongsTo(Empresas::class, 'empresa_id');
+    }
+
     // Su categoría: $curso->categoria->nombre
     public function categoria(): BelongsTo
     {

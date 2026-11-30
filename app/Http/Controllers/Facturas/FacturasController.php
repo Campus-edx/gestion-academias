@@ -36,10 +36,12 @@ class FacturasController extends Controlador
 
         // NUEVO (consultas): la empresa. Quien solo ve su empresa no puede elegir otra: si escribe
         // otra en la dirección, se ignora y se usa la suya.
+        // Sin empresa (administrador general): por defecto, la primera de la lista.
         $empresasVisibles = $this->empresasVisibles($request);
-        $empresaId = (int) $request->query('empresa_id', $request->user()->empresa_id);
+        $porDefecto = $request->user()->empresa_id ?? $empresasVisibles->first()?->id;
+        $empresaId = (int) $request->query('empresa_id', $porDefecto);
         if (! $empresasVisibles->contains('id', $empresaId)) {
-            $empresaId = (int) $request->user()->empresa_id;
+            $empresaId = (int) $porDefecto;
         }
 
         // v_facturas ya trae el número completo, los totales, lo cobrado, lo pendiente,
@@ -91,7 +93,15 @@ class FacturasController extends Controlador
     {
         $this->authorize('facturas.emitir');
 
-        return view('facturas.formulario', ['pagadores' => $this->pagadores($request)]);
+        // La empresa que factura: la del usuario; el administrador general la elige arriba del formulario.
+        $empresaId = $this->empresaDeTrabajo($request);
+
+        return view('facturas.formulario', [
+            'pagadores' => $this->pagadores($request, $empresaId),
+            'empresaId' => $empresaId,
+            // Solo para el administrador general (sin empresa): el desplegable para cambiar de empresa.
+            'empresasParaFacturar' => $request->user()->empresa_id === null ? $this->empresasVisibles($request) : collect(),
+        ]);
     }
 
     // GENERAR LA FACTURA DE UN MES (ruta POST /facturas).
@@ -99,9 +109,12 @@ class FacturasController extends Controlador
     {
         $this->authorize('facturas.emitir');
 
+        // La empresa que factura (el administrador general la manda en el formulario, campo oculto).
+        $empresaId = $this->empresaDeTrabajo($request);
+
         $datos = $request->validate([
-            // Solo se puede facturar a alguien que paga alguna matrícula de mi empresa.
-            'pagador_persona_id' => ['required', Rule::in($this->pagadores($request)->pluck('id')->all())],
+            // Solo se puede facturar a alguien que paga alguna matrícula de esa empresa.
+            'pagador_persona_id' => ['required', Rule::in($this->pagadores($request, $empresaId)->pluck('id')->all())],
             // date_format:Y-m = un mes como 2026-11 (lo que envía un campo type="month").
             'mes' => ['required', 'date_format:Y-m'],
             'fecha_emision' => ['required', 'date'],
@@ -122,7 +135,7 @@ class FacturasController extends Controlador
         }
 
         // Las líneas que tocan este mes (cada una ya con su precio, descuento e IVA).
-        $lineas = $this->lineasPendientes($request, (int) $pagador->id, $datos['mes']);
+        $lineas = $this->lineasPendientes($request, $empresaId, (int) $pagador->id, $datos['mes']);
 
         if (empty($lineas)) {
             return back()->withInput()->withErrors([
@@ -131,8 +144,8 @@ class FacturasController extends Controlador
         }
 
         // Todo en una transacción: el número, la factura y sus líneas, o nada.
-        $factura = DB::transaction(function () use ($request, $datos, $pagador, $lineas) {
-            $serie = $this->serieBloqueada($request->user()->empresa_id, 'ordinaria', Carbon::parse($datos['fecha_emision'])->year);
+        $factura = DB::transaction(function () use ($empresaId, $datos, $pagador, $lineas) {
+            $serie = $this->serieBloqueada($empresaId, 'ordinaria', Carbon::parse($datos['fecha_emision'])->year);
             $serie->increment('ultimo_numero');
 
             $factura = Facturas::create([
@@ -170,7 +183,8 @@ class FacturasController extends Controlador
         return view('facturas.show', [
             'factura' => $resumen,
             // NUEVO (consultas): los botones de anular y cobrar solo salen en las de mi empresa.
-            'esDeMiEmpresa' => (int) $resumen->empresa_id === (int) $request->user()->empresa_id,
+            // El administrador general (sin empresa) puede actuar en las de todas.
+            'esDeMiEmpresa' => $this->veTodasLasEmpresas() || (int) $resumen->empresa_id === (int) $request->user()->empresa_id,
             'lineas' => DB::table('v_lineas_factura')->where('factura_id', $factura->id)->orderBy('id')->get(),
             // Si está anulada, su rectificativa; si es rectificativa, la factura que anula.
             'rectificativa' => DB::table('v_facturas')->where('factura_rectificada_id', $factura->id)->first(),
@@ -204,8 +218,9 @@ class FacturasController extends Controlador
             return back()->withErrors(['factura' => 'Esta factura tiene cobros aplicados. Quítalos antes de anularla.']);
         }
 
-        $rectificativa = DB::transaction(function () use ($request, $factura) {
-            $serie = $this->serieBloqueada($request->user()->empresa_id, 'rectificativa', now()->year);
+        $rectificativa = DB::transaction(function () use ($resumen, $factura) {
+            // La rectificativa va en la serie de la empresa de la factura que se anula.
+            $serie = $this->serieBloqueada((int) $resumen->empresa_id, 'rectificativa', now()->year);
             $serie->increment('ultimo_numero');
 
             $rectificativa = Facturas::create([
@@ -255,8 +270,9 @@ class FacturasController extends Controlador
         $resumen = DB::table('v_facturas')->where('id', $factura->id)->first();
         abort_if(! $resumen, 404);
 
+        // "Mi empresa": la del usuario; el administrador general (sin empresa), cualquiera.
         $permitida = $soloMiEmpresa
-            ? (int) $resumen->empresa_id === (int) $request->user()->empresa_id
+            ? $this->veTodasLasEmpresas() || (int) $resumen->empresa_id === (int) $request->user()->empresa_id
             : $this->empresasVisibles($request)->contains('id', (int) $resumen->empresa_id);
         abort_unless($permitida, 404);
 
@@ -290,8 +306,29 @@ class FacturasController extends Controlador
         return SeriesFactura::query()->where($buscar)->lockForUpdate()->firstOrFail();
     }
 
-    // Las matrículas activas con tarifa de mi empresa: de aquí salen los pagadores y las líneas.
-    private function matriculasFacturables(Request $request)
+    // NUEVO (usuarios sin empresa): la empresa con la que se factura. La del usuario; si no tiene
+    // (administrador general), la que elige en el formulario (empresa_id) o, si no elige, la primera.
+    private function empresaDeTrabajo(Request $request): int
+    {
+        if ($request->user()->empresa_id !== null) {
+            return (int) $request->user()->empresa_id;
+        }
+
+        abort_unless($this->veTodasLasEmpresas(), 403);
+
+        $visibles = $this->empresasVisibles($request);
+        $elegida = (int) $request->input('empresa_id', 0);
+        if ($visibles->contains('id', $elegida)) {
+            return $elegida;
+        }
+
+        abort_if($visibles->isEmpty(), 404);
+
+        return (int) $visibles->first()->id;
+    }
+
+    // Las matrículas activas con tarifa de ESA empresa: de aquí salen los pagadores y las líneas.
+    private function matriculasFacturables(Request $request, int $empresaId)
     {
         return DB::table('inscripciones as i')
             ->join('grupos as g', 'g.id', '=', 'i.grupo_id')
@@ -299,14 +336,14 @@ class FacturasController extends Controlador
             ->join('cursos as c', 'c.id', '=', 'g.curso_id')
             ->join('tarifas as t', 't.id', '=', 'i.tarifa_id')        // Sin tarifa no se puede facturar.
             ->leftJoin('descuentos as d', 'd.id', '=', 'i.descuento_id') // El descuento es opcional.
-            ->where('ce.empresa_id', $request->user()->empresa_id)
+            ->where('ce.empresa_id', $empresaId)
             ->where('i.estado', 'activa');
     }
 
-    // Personas que pagan alguna matrícula facturable (para el desplegable).
-    private function pagadores(Request $request)
+    // Personas que pagan alguna matrícula facturable de esa empresa (para el desplegable).
+    private function pagadores(Request $request, int $empresaId)
     {
-        return $this->matriculasFacturables($request)
+        return $this->matriculasFacturables($request, $empresaId)
             ->join('personas as p', 'p.id', '=', 'i.pagador_persona_id')
             ->select('p.id', 'p.nombre', 'p.apellidos', 'p.numero_documento')
             ->distinct()
@@ -316,12 +353,12 @@ class FacturasController extends Controlador
 
     // LAS LÍNEAS DE LA FACTURA de un pagador para un mes ("2026-11").
     // Una por matrícula que toque cobrar ese mes y que no esté ya facturada.
-    private function lineasPendientes(Request $request, int $pagadorId, string $mes): array
+    private function lineasPendientes(Request $request, int $empresaId, int $pagadorId, string $mes): array
     {
         $inicio = Carbon::createFromFormat('Y-m-d', $mes . '-01')->startOfDay();
         $fin = $inicio->copy()->endOfMonth();
 
-        $matriculas = $this->matriculasFacturables($request)
+        $matriculas = $this->matriculasFacturables($request, $empresaId)
             ->where('i.pagador_persona_id', $pagadorId)
             ->where('i.fecha_alta', '<=', $fin->toDateString())   // Ya matriculado ese mes.
             ->select('i.id', 'i.fecha_alta', 'c.nombre as curso', 'g.nombre as grupo',

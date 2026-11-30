@@ -14,10 +14,34 @@
     <a class="btn btn-secondary" href="{{ route('facturas.index') }}">Volver al listado</a>
 </div>
 
+{{-- Solo el administrador general (sin empresa): elige con qué empresa factura.
+     Es un formulario GET: al pulsar "Cambiar" se recarga la página con los pagadores de esa empresa. --}}
+@if($empresasParaFacturar->isNotEmpty())
+    <div class="card">
+        <div class="card-body">
+            <form method="GET" action="{{ route('facturas.create') }}" class="form-grid">
+                <div class="form-group">
+                    <label class="form-label" for="empresa_elegida">Empresa que factura</label>
+                    <select class="form-select" id="empresa_elegida" name="empresa_id">
+                        @foreach($empresasParaFacturar as $empresa)
+                            <option value="{{ $empresa->id }}" @selected((int) $empresaId === (int) $empresa->id)>{{ $empresa->nombre_comercial ?: $empresa->razon_social }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="form-actions">
+                    <button class="btn btn-secondary" type="submit">Cambiar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+@endif
+
 <div class="card">
     <div class="card-body">
         <form method="POST" action="{{ route('facturas.store') }}">
             @csrf
+            {{-- La empresa que factura (para el administrador general; a los demás se les ignora y se usa la suya). --}}
+            <input type="hidden" name="empresa_id" value="{{ $empresaId }}">
 
             <div class="form-grid">
                 <div class="form-group">

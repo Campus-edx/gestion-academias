@@ -9,6 +9,7 @@ use App\Http\Controllers\Controlador;
 // Piezas de Laravel.
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -22,12 +23,16 @@ class DescuentosController extends Controlador
     {
         $this->authorize('facturas.ver');
 
+        $consulta = Descuentos::query()
+            ->orderByDesc('activo')   // Primero los activos.
+            ->orderBy('nombre');
+
         return view('descuentos.index', [
-            'descuentos' => Descuentos::query()
-                ->where('empresa_id', $request->user()->empresa_id)
-                ->orderByDesc('activo')   // Primero los activos.
-                ->orderBy('nombre')
-                ->get(),
+            // Los de mi empresa; el administrador general (sin empresa), los de todas.
+            'descuentos' => $this->soloMiEmpresa($consulta, 'empresa_id')->get(),
+            // Si ve todas las empresas, el listado enseña de qué empresa es cada descuento.
+            'verEmpresa' => $this->veTodasLasEmpresas(),
+            'nombresEmpresas' => DB::table('empresas')->pluck('nombre_comercial', 'id'),
         ]);
     }
 
@@ -36,7 +41,11 @@ class DescuentosController extends Controlador
     {
         $this->authorize('facturas.emitir');
 
-        return view('descuentos.formulario', ['descuento' => new Descuentos(['activo' => true, 'tipo' => 'porcentaje'])]);
+        return view('descuentos.formulario', [
+            'descuento' => new Descuentos(['activo' => true, 'tipo' => 'porcentaje']),
+            // Desplegable "Empresa": solo si el usuario no tiene empresa (administrador general).
+            'empresas' => $this->empresasParaElegir(),
+        ]);
     }
 
     // GUARDAR UNO NUEVO (ruta POST /descuentos).
@@ -44,8 +53,11 @@ class DescuentosController extends Controlador
     {
         $this->authorize('facturas.emitir');
 
+        // La empresa del usuario; si no tiene (administrador general), la elegida en el formulario.
+        $empresaId = $this->empresaParaGuardar($request);
+
         Descuentos::create($this->validar($request) + [
-            'empresa_id' => $request->user()->empresa_id,
+            'empresa_id' => $empresaId,
             'activo' => $request->boolean('activo'),
             'persona_id_created' => $this->usuarioRolId(),
         ]);
@@ -57,17 +69,17 @@ class DescuentosController extends Controlador
     public function edit(Request $request, Descuentos $descuento): View
     {
         $this->authorize('facturas.emitir');
-        // Seguridad: solo los de mi empresa.
-        abort_if((int) $descuento->empresa_id !== (int) $request->user()->empresa_id, 404);
+        // Seguridad: solo los de mi empresa (el administrador general, todos).
+        $this->abortarSiNoEsMiEmpresa($descuento->empresa_id);
 
-        return view('descuentos.formulario', ['descuento' => $descuento]);
+        return view('descuentos.formulario', ['descuento' => $descuento, 'empresas' => collect()]);
     }
 
     // GUARDAR CAMBIOS (ruta PUT /descuentos/{descuento}).
     public function update(Request $request, Descuentos $descuento): RedirectResponse
     {
         $this->authorize('facturas.emitir');
-        abort_if((int) $descuento->empresa_id !== (int) $request->user()->empresa_id, 404);
+        $this->abortarSiNoEsMiEmpresa($descuento->empresa_id);
 
         $descuento->update($this->validar($request) + [
             'activo' => $request->boolean('activo'),

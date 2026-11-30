@@ -26,7 +26,7 @@ class UsuarioRolController extends Controlador
         $this->authorize('usuarios.editar');
 
         // Seguridad: solo usuarios de mi empresa.
-        abort_if((int) $usuario->empresa_id !== (int) $request->user()->empresa_id, 404);
+        $this->abortarSiNoEsMiEmpresa($usuario->empresa_id);
 
         // validateWithBag('rol'): los errores van a la tarjeta de roles, no a la de datos.
         $datos = $request->validateWithBag('rol', [
@@ -82,7 +82,7 @@ class UsuarioRolController extends Controlador
         $this->authorize('usuarios.editar');
 
         // Seguridad: el usuario es de mi empresa y el rol es de ESE usuario.
-        abort_if((int) $usuario->empresa_id !== (int) $request->user()->empresa_id, 404);
+        $this->abortarSiNoEsMiEmpresa($usuario->empresa_id);
         abort_if((int) $usuarioRol->usuario_id !== (int) $usuario->id, 404);
 
         $datos = $request->validateWithBag('cerrar', [
