@@ -40,19 +40,27 @@ abstract class Controlador
     }
 
     // ─────────────────────────────────────────────────────────────────────
-    // EMPRESA DEL USUARIO. usuarios.empresa_id puede ir VACÍO (null):
-    //   · Sin empresa y con el permiso 'empresas.ver' → administrador general: trabaja por encima
-    //     de las empresas y ve TODAS.
-    //   · Sin empresa y sin ese permiso → no ve nada (no se sabe de qué empresa es).
-    //   · Con empresa → solo la suya.
+    // EMPRESA DEL USUARIO. usuarios.empresa_id puede ir VACÍO (null).
+    // Mismo criterio que los servicios de la Persona 3 (CentrosService, GruposService):
+    //   · Con el rol 'administrador_general' vigente y para todos los centros → trabaja por encima
+    //     de las empresas y ve TODAS, tenga o no empresa. Al crear algo, si tiene empresa se usa la
+    //     suya; si no tiene, la elige en el desplegable "Empresa".
+    //   · Sin ese rol y con empresa → solo la suya.
+    //   · Sin ese rol y sin empresa → no ve nada (no se sabe de qué empresa es).
     // ─────────────────────────────────────────────────────────────────────
 
-    // ¿Ve todas las empresas? (usuario sin empresa con permiso empresas.ver).
+    // ¿Ve todas las empresas? Si tiene el rol "administrador_general" vigente y sin centro.
+    // once(): la consulta se hace una sola vez por página, aunque se llame muchas veces.
     protected function veTodasLasEmpresas(): bool
     {
-        $usuario = request()->user();
-
-        return $usuario->empresa_id === null && $usuario->can('empresas.ver');
+        return once(fn () => DB::table('usuario_rol as ur')
+            ->join('roles as r', 'r.id', '=', 'ur.rol_id')
+            ->where('ur.usuario_id', request()->user()->id)
+            ->where('r.codigo', 'administrador_general')
+            ->whereNull('ur.centro_id')
+            ->where('ur.fecha_inicio', '<=', now()->toDateString())
+            ->where(fn ($q) => $q->whereNull('ur.fecha_fin')->orWhere('ur.fecha_fin', '>=', now()->toDateString()))
+            ->exists());
     }
 
     // LISTADOS: limita una consulta a la empresa del usuario. $columna = la columna con la empresa
@@ -99,7 +107,7 @@ abstract class Controlador
     // (si la tiene, el desplegable no sale y se usa la suya).
     protected function empresasParaElegir()
     {
-        return request()->user()->empresa_id === null
+        return request()->user()->empresa_id === null && $this->veTodasLasEmpresas()
             ? DB::table('empresas')->where('activo', true)->orderBy('razon_social')->get(['id', 'razon_social', 'nombre_comercial'])
             : collect();
     }
