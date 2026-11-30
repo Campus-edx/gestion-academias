@@ -20,6 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
             require __DIR__ . '/../routes/facturas.php';
             require __DIR__ . '/../routes/ausencias.php';
             require __DIR__ . '/../routes/reservas.php';
+            require __DIR__ . '/../routes/buscador.php';
         },
         commands: __DIR__ . '/../routes/console.php',
         health: '/up',

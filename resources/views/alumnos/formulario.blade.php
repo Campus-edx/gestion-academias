@@ -106,6 +106,12 @@
             <div class="form-actions">
                 <a class="btn btn-secondary" href="{{ route('alumnos.index') }}">Cancelar</a>
                 <button class="btn btn-primary" type="submit">Guardar</button>
+                {{-- NUEVO (mejora 3A): solo al dar de alta. Guarda y deja el formulario vacío para el siguiente.
+                     name/value: el controlador sabe qué botón se ha pulsado mirando "crear_otro".
+                     Va DESPUÉS de Guardar a propósito: al pulsar Intro se usa el primer botón (Guardar). --}}
+                @unless($alumno->exists)
+                    <button class="btn btn-secondary" type="submit" name="crear_otro" value="1">Guardar y crear otro</button>
+                @endunless
             </div>
         </form>
     </div>
