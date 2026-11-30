@@ -32,11 +32,13 @@ class ModulosController extends Controlador
     // GUARDAR uno nuevo (ruta POST /modulos).
     public function store(Request $request): RedirectResponse
     {
+        // El módulo es de la empresa del usuario que lo crea; si no tiene (administrador general),
+        // de la que elija en el formulario.
+        $empresaId = $this->empresaParaGuardar($request);
         $datos = $this->validar($request);
 
         Modulos::create($datos + [
-            // El módulo es de la empresa del usuario que lo crea.
-            'empresa_id' => $request->user()->empresa_id,
+            'empresa_id' => $empresaId,
             'persona_id_created' => $this->usuarioRolId(),
         ]);
 
@@ -64,6 +66,8 @@ class ModulosController extends Controlador
     {
         return [
             'modulo' => $modulo,
+            // Desplegable "Empresa": solo al crear y si el usuario no tiene empresa (administrador general).
+            'empresas' => $modulo->exists ? collect() : $this->empresasParaElegir(),
             // Solo las materias activas para elegir... más la que ya tenga el módulo, por si se desactivó.
             'materias' => Materias::query()
                 ->where(fn ($q) => $q->where('activo', true)->orWhere('id', $modulo->materia_id))

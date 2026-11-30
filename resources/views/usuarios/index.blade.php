@@ -39,13 +39,18 @@
     <div class="table-wrap">
         <table>
             <thead>
-                <tr><th>Nombre</th><th>Correo electrónico</th><th>Roles (hoy)</th><th>Último acceso</th><th>Estado</th><th></th></tr>
+                {{-- La columna Empresa solo sale al administrador general, que ve los usuarios de todas. --}}
+                <tr><th>Nombre</th><th>Correo electrónico</th>@if($verEmpresa)<th>Empresa</th>@endif<th>Roles (hoy)</th><th>Último acceso</th><th>Estado</th><th></th></tr>
             </thead>
             <tbody>
                 @forelse($usuarios as $usuario)
                     <tr>
                         <td>{{ $usuario->nombre }}</td>
                         <td>{{ $usuario->correo_electronico }}</td>
+                        @if($verEmpresa)
+                            {{-- ?-> : si no tiene empresa, sale "Todas (sin empresa)". --}}
+                            <td>{{ $usuario->empresa?->nombre_comercial ?: ($usuario->empresa?->razon_social ?? 'Todas (sin empresa)') }}</td>
+                        @endif
                         {{-- Sus roles vigentes (los trae el controlador con with()). --}}
                         <td>
                             @forelse($usuario->roles as $usuarioRol)
@@ -68,7 +73,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="6" class="empty-state">
+                    <tr><td colspan="{{ $verEmpresa ? 7 : 6 }}" class="empty-state">
                         {{ $buscar !== '' ? 'Ningún usuario coincide con la búsqueda.' : 'Todavía no hay usuarios.' }}
                     </td></tr>
                 @endforelse

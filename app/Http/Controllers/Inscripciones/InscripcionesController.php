@@ -36,9 +36,8 @@ class InscripcionesController extends Controlador
         $cursoId = $request->query('curso_id');
         $buscar = trim((string) $request->query('buscar', ''));
 
-        $inscripciones = Inscripciones::historial()
-            // Cada empresa ve las inscripciones de sus centros.
-            ->where('e.id', $request->user()->empresa_id)
+        // Cada empresa ve las inscripciones de sus centros (el administrador general, las de todas).
+        $inscripciones = $this->soloMiEmpresa(Inscripciones::historial(), 'e.id')
             // Activas = estado activa; anteriores = dadas de baja o finalizadas; anuladas = hechas por error.
             ->when($estado === 'activas', fn ($q) => $q->where('i.estado', 'activa'))
             ->when($estado === 'anteriores', fn ($q) => $q->whereIn('i.estado', ['baja', 'finalizada']))
@@ -57,7 +56,7 @@ class InscripcionesController extends Controlador
             'estado' => $estado,
             'cursoId' => $cursoId,
             'buscar' => $buscar,
-            'cursos' => Cursos::query()->where('empresa_id', $request->user()->empresa_id)->orderBy('nombre')->get(),
+            'cursos' => $this->soloMiEmpresa(Cursos::query(), 'empresa_id')->orderBy('nombre')->get(),
         ]);
     }
 
@@ -137,9 +136,13 @@ class InscripcionesController extends Controlador
             }
         }
 
-        // El descuento (si se elige) tiene que ser de la empresa y estar activo.
-        if (!empty($datos['descuento_id']) && !$this->descuentosActivos($request)->contains('id', (int) $datos['descuento_id'])) {
-            return back()->withInput()->withErrors(['descuento_id' => 'Ese descuento no existe o está desactivado.']);
+        // El descuento (si se elige) tiene que estar activo y ser de la empresa DEL GRUPO
+        // (el administrador general ve los descuentos de todas las empresas).
+        if (!empty($datos['descuento_id'])) {
+            $descuento = $this->descuentosActivos($request)->firstWhere('id', (int) $datos['descuento_id']);
+            if (!$descuento || (int) $descuento->empresa_id !== (int) $grupo->empresa_id) {
+                return back()->withInput()->withErrors(['descuento_id' => 'Ese descuento no existe, está desactivado o es de otra empresa.']);
+            }
         }
 
         // Un alumno solo puede tener UNA inscripción ACTIVA en el mismo grupo (la base de datos tampoco lo deja).
@@ -339,7 +342,7 @@ class InscripcionesController extends Controlador
     private function comprobarEmpresa(Request $request, Inscripciones $inscripcion): void
     {
         abort_unless(
-            Inscripciones::historial()->where('i.id', $inscripcion->id)->where('e.id', $request->user()->empresa_id)->exists(),
+            $this->soloMiEmpresa(Inscripciones::historial()->where('i.id', $inscripcion->id), 'e.id')->exists(),
             404
         );
     }
@@ -382,16 +385,19 @@ class InscripcionesController extends Controlador
     // que no estén finalizados ni cancelados, con sus plazas libres (vista v_grupos_plazas).
     private function gruposDisponibles(Request $request)
     {
-        return DB::table('grupos as g')
+        $consulta = DB::table('grupos as g')
             ->join('cursos as c', 'c.id', '=', 'g.curso_id')
             ->join('centros as ce', 'ce.id', '=', 'g.centro_id')
             ->join('v_grupos_plazas as vp', 'vp.id', '=', 'g.id')
-            ->where('ce.empresa_id', $request->user()->empresa_id)
             ->whereIn('g.estado', ['planificado', 'abierto', 'en_curso'])
-            ->orderBy('c.nombre')->orderBy('g.nombre')
+            ->orderBy('c.nombre')->orderBy('g.nombre');
+
+        // De la empresa del usuario (el administrador general ve los de todas).
+        return $this->soloMiEmpresa($consulta, 'ce.empresa_id')
             ->get([
                 'g.id', 'g.nombre as grupo', 'g.fecha_inicio', 'g.fecha_fin',
                 'g.curso_id',   // NUEVO (SCRUM-358): para comprobar que la tarifa es de este curso.
+                'ce.empresa_id', // Para comprobar que el descuento es de la empresa del grupo.
                 'c.nombre as curso', 'ce.nombre as centro', 'vp.plazas_libres',
             ]);
     }
@@ -403,9 +409,7 @@ class InscripcionesController extends Controlador
     {
         $hoy = now()->toDateString();
 
-        return DB::table('tarifas as t')
-            ->join('cursos as c', 'c.id', '=', 't.curso_id')
-            ->where('c.empresa_id', $request->user()->empresa_id)
+        return $this->soloMiEmpresa(DB::table('tarifas as t')->join('cursos as c', 'c.id', '=', 't.curso_id'), 'c.empresa_id')
             ->where(fn ($q) => $q->whereNull('t.vigente_hasta')->orWhere('t.vigente_hasta', '>=', $hoy))
             ->orderBy('c.nombre')->orderBy('t.vigente_desde')
             ->get(['t.id', 't.curso_id', 'c.nombre as curso', 't.nombre', 't.importe', 't.periodicidad',
@@ -415,11 +419,11 @@ class InscripcionesController extends Controlador
     // NUEVO (SCRUM-358): descuentos activos de la empresa (también de la Persona 1).
     private function descuentosActivos(Request $request)
     {
-        return DB::table('descuentos')
-            ->where('empresa_id', $request->user()->empresa_id)
+        return $this->soloMiEmpresa(DB::table('descuentos'), 'empresa_id')
             ->where('activo', true)
             ->orderBy('nombre')
-            ->get(['id', 'nombre', 'tipo', 'valor']);
+            // empresa_id: el descuento tiene que ser de la empresa del grupo (lo mira store).
+            ->get(['id', 'empresa_id', 'nombre', 'tipo', 'valor']);
     }
 
     // SCRUM-220: quién puede pagar la matrícula de un alumno: él mismo y sus tutores.

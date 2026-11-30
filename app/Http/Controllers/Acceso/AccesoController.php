@@ -160,7 +160,7 @@ class AccesoController extends Controlador
         //                      que está definida en el modelo Usuarios).
         // El "?->" es una flecha "con cuidado": si el usuario no tuviera empresa,
         // en vez de romperse da "vacío", y eso cuenta como "no activa".
-        if (!$usuario->activo || !$usuario->empresa?->activo) {
+        if (!$usuario->activo || ($usuario->empresa_id !== null && !$usuario->empresa?->activo)) {
             // Volvemos al formulario con este mensaje y conservando el correo escrito.
             return back()->withErrors([
                 'correo_electronico' => 'El usuario o la empresa están desactivados.',

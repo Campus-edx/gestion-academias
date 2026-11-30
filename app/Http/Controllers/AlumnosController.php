@@ -143,11 +143,11 @@ class AlumnosController extends Controlador
 
 
             'tutoresDelAlumno' => $alumno->tutoresDelAlumno()->with(['tutor.persona', 'parentesco'])->get(),
-            // sus matrículas en grupos de la empresa del usuario.
-            'inscripciones' => Inscripciones::historial()
-                ->where('i.alumno_id', $alumno->id)
-                ->where('e.id', request()->user()->empresa_id)
-                ->get(),
+            // sus matrículas en grupos de la empresa del usuario (el administrador general, de todas).
+            'inscripciones' => $this->soloMiEmpresa(
+                Inscripciones::historial()->where('i.alumno_id', $alumno->id),
+                'e.id'
+            )->get(),
         ]);
     }
 

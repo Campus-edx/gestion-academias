@@ -17,7 +17,7 @@ class CursoModulosController extends Controlador
     public function store(Request $request, Cursos $curso): RedirectResponse
     {
         // Seguridad: solo cursos de la empresa del usuario.
-        abort_if((int) $curso->empresa_id !== (int) $request->user()->empresa_id, 404);
+        $this->abortarSiNoEsMiEmpresa($curso->empresa_id);
 
         // Errores en su propio saco ("modulo") para mostrarlos en su tarjeta.
         $datos = $request->validateWithBag('modulo', [
@@ -48,7 +48,7 @@ class CursoModulosController extends Controlador
     public function destroy(Request $request, Cursos $curso, CursoModulo $cursoModulo): RedirectResponse
     {
         // Seguridad: curso de la empresa del usuario, y el módulo tiene que ser de este curso.
-        abort_if((int) $curso->empresa_id !== (int) $request->user()->empresa_id, 404);
+        $this->abortarSiNoEsMiEmpresa($curso->empresa_id);
         abort_if((int) $cursoModulo->curso_id !== (int) $curso->id, 404);
 
         try {

@@ -18,12 +18,16 @@
     <div class="table-wrap">
         <table>
             <thead>
-                <tr><th>Nombre</th><th>Categoría</th><th>Modalidad</th><th>Alumnos por grupo</th><th>Módulos</th><th>Horas</th><th>Estado</th><th></th></tr>
+                {{-- La columna Empresa solo sale al administrador general, que ve los cursos de todas. --}}
+                <tr><th>Nombre</th>@if($verEmpresa)<th>Empresa</th>@endif<th>Categoría</th><th>Modalidad</th><th>Alumnos por grupo</th><th>Módulos</th><th>Horas</th><th>Estado</th><th></th></tr>
             </thead>
             <tbody>
                 @forelse($cursos as $curso)
                     <tr>
                         <td>{{ $curso->nombre }}</td>
+                        @if($verEmpresa)
+                            <td>{{ $curso->empresa->nombre_comercial ?: $curso->empresa->razon_social }}</td>
+                        @endif
                         <td>{{ $curso->categoria->nombre }}</td>
                         {{-- ucfirst: presencial → Presencial. --}}
                         <td>{{ ucfirst($curso->modalidad) }}</td>
@@ -43,7 +47,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="8" class="empty-state">Todavía no hay cursos.</td></tr>
+                    <tr><td colspan="{{ $verEmpresa ? 9 : 8 }}" class="empty-state">Todavía no hay cursos.</td></tr>
                 @endforelse
             </tbody>
         </table>

@@ -20,12 +20,16 @@
     <div class="table-wrap">
         <table>
             <thead>
-                <tr><th>Nombre</th><th>Descuento</th><th>Estado</th><th></th></tr>
+                {{-- La columna Empresa solo sale al administrador general, que ve los de todas. --}}
+                <tr><th>Nombre</th>@if($verEmpresa)<th>Empresa</th>@endif<th>Descuento</th><th>Estado</th><th></th></tr>
             </thead>
             <tbody>
                 @forelse($descuentos as $descuento)
                     <tr>
                         <td>{{ $descuento->nombre }}</td>
+                        @if($verEmpresa)
+                            <td>{{ $nombresEmpresas[$descuento->empresa_id] ?? '' }}</td>
+                        @endif
                         {{-- valorLegible(): "10 %" o "15,00 €" (función del modelo). --}}
                         <td>{{ $descuento->valorLegible() }}</td>
                         <td>
@@ -42,7 +46,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="4" class="empty-state">Todavía no hay descuentos.</td></tr>
+                    <tr><td colspan="{{ $verEmpresa ? 5 : 4 }}" class="empty-state">Todavía no hay descuentos.</td></tr>
                 @endforelse
             </tbody>
         </table>

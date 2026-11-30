@@ -21,6 +21,21 @@
             @endif
 
             <div class="form-grid">
+                {{-- Empresa: solo sale al crear si el usuario no tiene empresa (administrador general).
+                     Si la tiene, el módulo es de su empresa y no se pregunta. --}}
+                @if($empresas->isNotEmpty())
+                    <div class="form-group">
+                        <label class="form-label" for="empresa_id">Empresa</label>
+                        <select class="form-select" id="empresa_id" name="empresa_id">
+                            <option value="">Elige…</option>
+                            @foreach($empresas as $empresa)
+                                <option value="{{ $empresa->id }}" @selected((string) old('empresa_id') === (string) $empresa->id)>{{ $empresa->nombre_comercial ?: $empresa->razon_social }}</option>
+                            @endforeach
+                        </select>
+                        @error('empresa_id')<div class="form-error">{{ $message }}</div>@enderror
+                    </div>
+                @endif
+
                 <div class="form-group">
                     <label class="form-label" for="nombre">Nombre</label>
                     <input class="form-control" id="nombre" name="nombre" type="text" value="{{ old('nombre', $modulo->nombre) }}">

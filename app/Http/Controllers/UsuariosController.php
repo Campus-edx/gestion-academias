@@ -29,9 +29,8 @@ class UsuariosController extends Controlador
         // trim() quita los espacios de los lados; (string) por si no llega nada.
         $buscar = trim((string) $request->query('buscar', ''));
 
-        $usuarios = Usuarios::query()
-            // Solo los de mi empresa.
-            ->where('empresa_id', $request->user()->empresa_id)
+        // Solo los de mi empresa; el administrador general (sin empresa) ve todos, también los sin empresa.
+        $usuarios = $this->soloMiEmpresa(Usuarios::query()->with('empresa'), 'empresa_id')
             ->when($buscar !== '', function ($consulta) use ($buscar) {
                 $consulta->where(fn ($donde) => $donde
                     ->where('nombre', 'like', "%{$buscar}%")
@@ -46,6 +45,8 @@ class UsuariosController extends Controlador
         return view('usuarios.index', [
             'usuarios' => $usuarios,
             'buscar' => $buscar,
+            // Si ve todas las empresas, el listado enseña la empresa de cada usuario.
+            'verEmpresa' => $this->veTodasLasEmpresas(),
         ]);
     }
 
@@ -66,8 +67,9 @@ class UsuariosController extends Controlador
         $datos = $this->validar($request);
 
         $usuario = Usuarios::create([
-            // La empresa no se elige: es la del usuario conectado.
-            'empresa_id' => $request->user()->empresa_id,
+            // La empresa: la del usuario conectado. El administrador general (sin empresa) la elige,
+            // y puede dejarla vacía para crear otro usuario que trabaje con todas las empresas.
+            'empresa_id' => $this->empresaDelNuevoUsuario($request),
             'nombre' => $datos['nombre'],
             'correo_electronico' => $datos['correo_electronico'],
             // No hace falta cifrarla: el modelo la cifra solo ('contrasena' => 'hashed' en casts).
@@ -125,9 +127,27 @@ class UsuariosController extends Controlador
     // ─── Métodos privados: solo los usa este controlador ───
 
     // Seguridad: un usuario de otra empresa no se puede ver ni modificar ("No encontrado").
+    // El administrador general (sin empresa) puede con todos.
     private function comprobarEmpresa(Request $request, Usuarios $usuario): void
     {
-        abort_if((int) $usuario->empresa_id !== (int) $request->user()->empresa_id, 404);
+        $this->abortarSiNoEsMiEmpresa($usuario->empresa_id);
+    }
+
+    // Empresa del usuario nuevo: la mía. Si no tengo (administrador general), la del desplegable;
+    // vacía = el nuevo usuario tampoco tiene empresa (para darle el rol de administrador general).
+    private function empresaDelNuevoUsuario(Request $request): ?int
+    {
+        if ($request->user()->empresa_id !== null) {
+            return (int) $request->user()->empresa_id;
+        }
+
+        abort_unless($this->veTodasLasEmpresas(), 403);
+
+        $datos = $request->validate([
+            'empresa_id' => ['nullable', 'integer', 'exists:empresas,id'],
+        ]);
+
+        return isset($datos['empresa_id']) ? (int) $datos['empresa_id'] : null;
     }
 
     // Reglas del formulario. $usuario llega al editar (null al crear).
@@ -158,6 +178,8 @@ class UsuariosController extends Controlador
     {
         return [
             'usuario' => $usuario,
+            // Desplegable "Empresa": solo al crear y si el usuario conectado no tiene empresa.
+            'empresas' => $usuario->exists ? collect() : $this->empresasParaElegir(),
             // Para la tarjeta de roles (solo en la ficha): todos sus roles, el más reciente primero.
             'rolesDelUsuario' => $usuario->exists
                 ? $usuario->roles()->with('rol')->orderByDesc('fecha_inicio')->get() : collect(),

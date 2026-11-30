@@ -79,7 +79,8 @@
                                 <td>{{ $cobro->metodo }}</td>
                                 <td>{{ number_format((float) $cobro->importe_aplicado, 2, ',', '.') }} €</td>
                                 {{-- Los pagos solo se abren desde su empresa. --}}
-                                <td class="actions">@if($esDeMiEmpresa)<a class="btn btn-secondary btn-sm" href="{{ route('pagos.show', $cobro->pago_id) }}">Ver pago</a>@endif</td>
+                                {{-- Route::has: el botón solo sale cuando la pantalla de pagos ya está en el proyecto. --}}
+                                <td class="actions">@if($esDeMiEmpresa && Route::has('pagos.show'))<a class="btn btn-secondary btn-sm" href="{{ route('pagos.show', $cobro->pago_id) }}">Ver pago</a>@endif</td>
                             </tr>
                         @empty
                             <tr><td colspan="4" class="empty-state">Sin cobros.</td></tr>
@@ -88,7 +89,8 @@
                 </table>
             </div>
             {{-- Atajo: registrar un pago con el pagador ya elegido (?pagador_persona_id=…). --}}
-            @if($esDeMiEmpresa && $factura->estado === 'emitida' && (float) $factura->pendiente > 0)
+            {{-- Route::has: el botón solo sale cuando la pantalla de pagos ya está en el proyecto. --}}
+            @if($esDeMiEmpresa && $factura->estado === 'emitida' && (float) $factura->pendiente > 0 && Route::has('pagos.create'))
                 @can('pagos.registrar')
                     <div class="form-actions">
                         <a class="btn btn-primary" href="{{ route('pagos.create', ['pagador_persona_id' => $factura->pagador_persona_id]) }}">Registrar cobro</a>
