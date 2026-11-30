@@ -90,6 +90,9 @@ $colorPrincipal = $empresa?->color_principal ?: '#0d6efd';
             {{-- Sección de Facturación. Solo para quien puede ver la facturación. --}}
             @can('facturas.ver')
                 <div class="nav-label">Facturación</div>
+                <a class="nav-link {{ request()->routeIs('facturas.*') ? 'active' : '' }}" href="{{ route('facturas.index') }}">
+                    <span class="nav-icon">▤</span> Facturas
+                </a>
                 <a class="nav-link {{ request()->routeIs('tarifas.*') ? 'active' : '' }}" href="{{ route('tarifas.index') }}">
                     <span class="nav-icon">€</span> Tarifas
                 </a>
