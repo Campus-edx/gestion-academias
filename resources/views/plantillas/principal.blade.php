@@ -121,6 +121,10 @@ $colorPrincipal = $empresa?->color_principal ?: '#0d6efd';
             <a class="nav-link {{ request()->routeIs('inscripciones.*') ? 'active' : '' }}" href="{{ route('inscripciones.index') }}">
                 <span class="nav-icon">✓</span> Inscripciones
             </a>
+            {{-- NUEVO: ocupación de cursos y grupos (plazas, inscritos y alumnos de cada grupo). --}}
+            <a class="nav-link {{ request()->routeIs('ocupacion.*') ? 'active' : '' }}" href="{{ route('ocupacion.index') }}">
+                <span class="nav-icon">▦</span> Ocupación
+            </a>
 
 
             {{-- NUEVO: sección de Profesorado del menú. --}}
