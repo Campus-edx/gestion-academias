@@ -42,7 +42,8 @@ class CursoEquipamientoController extends Controlador
             'persona_id_created' => $this->usuarioRolId(),
         ]);
 
-        return redirect()->route('cursos.edit', $curso)->with('success', 'Equipamiento añadido.');
+        // NUEVO (mejora 4): vuelve a la pestaña "Equipamiento" de la ficha.
+        return redirect()->route('cursos.edit', [$curso, 'pestana' => 'equipamiento'])->with('success', 'Equipamiento añadido.');
     }
 
     // QUITAR (ruta DELETE /cursos/{curso}/equipamiento/{cursoEquipamiento}).
@@ -53,6 +54,7 @@ class CursoEquipamientoController extends Controlador
 
         $cursoEquipamiento->delete();
 
-        return redirect()->route('cursos.edit', $curso)->with('success', 'Equipamiento quitado.');
+        // NUEVO (mejora 4): vuelve a la pestaña "Equipamiento" de la ficha.
+        return redirect()->route('cursos.edit', [$curso, 'pestana' => 'equipamiento'])->with('success', 'Equipamiento quitado.');
     }
 }

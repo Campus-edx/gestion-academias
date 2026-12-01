@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 
 // Inscripciones (matrículas de alumnos en grupos).
 use App\Http\Controllers\Inscripciones\InscripcionesController;
+use App\Http\Controllers\Inscripciones\OcupacionController;
 
 Route::middleware(['web', 'auth'])->group(function () {
 
@@ -22,4 +23,9 @@ Route::middleware(['web', 'auth'])->group(function () {
     Route::put('/inscripciones/{inscripcion}/deshacer-baja', [InscripcionesController::class, 'deshacerBaja'])->name('inscripciones.deshacer-baja');
     // La matrícula fue un ERROR (grupo, pagador o fechas mal): queda anulada y no cuenta para nada.
     Route::put('/inscripciones/{inscripcion}/anular', [InscripcionesController::class, 'anular'])->name('inscripciones.anular');
+        // OCUPACIÓN (solo consulta): cursos → grupos del curso → alumnos del grupo.
+    Route::get('/ocupacion', [OcupacionController::class, 'index'])->name('ocupacion.index');
+    Route::get('/ocupacion/cursos/{curso}', [OcupacionController::class, 'curso'])->name('ocupacion.curso');
+    Route::get('/ocupacion/grupos/{grupo}', [OcupacionController::class, 'grupo'])->whereNumber('grupo')->name('ocupacion.grupo');
 });
+

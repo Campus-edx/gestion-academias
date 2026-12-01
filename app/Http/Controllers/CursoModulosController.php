@@ -41,7 +41,8 @@ class CursoModulosController extends Controlador
             'persona_id_created' => $this->usuarioRolId(),
         ]);
 
-        return redirect()->route('cursos.edit', $curso)->with('success', 'Módulo añadido al curso.');
+        // NUEVO (mejora 4): vuelve a la pestaña "Módulos" de la ficha.
+        return redirect()->route('cursos.edit', [$curso, 'pestana' => 'modulos'])->with('success', 'Módulo añadido al curso.');
     }
 
     // QUITAR un módulo del curso (ruta DELETE /cursos/{curso}/modulos/{cursoModulo}).
@@ -63,6 +64,7 @@ class CursoModulosController extends Controlador
             throw $e;
         }
 
-        return redirect()->route('cursos.edit', $curso)->with('success', 'Módulo quitado del curso.');
+        // NUEVO (mejora 4): vuelve a la pestaña "Módulos" de la ficha.
+        return redirect()->route('cursos.edit', [$curso, 'pestana' => 'modulos'])->with('success', 'Módulo quitado del curso.');
     }
 }

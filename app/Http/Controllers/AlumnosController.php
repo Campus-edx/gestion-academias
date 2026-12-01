@@ -7,6 +7,8 @@ namespace App\Http\Controllers;
 use App\Models\Alumnos;
 use App\Models\Inscripciones\Inscripciones; 
 use App\Models\Personas;
+// NUEVO (mejora 4): el servicio de direcciones de personas (alumnos y tutores).
+use App\Services\DireccionesPersonasService;
 // Piezas de Laravel: errores de la base de datos, respuestas, petición,
 // transacciones, reglas de validación y vistas.
 use Illuminate\Database\QueryException;
@@ -63,6 +65,9 @@ class AlumnosController extends Controlador
         return view('alumnos.formulario', [
             'alumno' => new Alumnos(['activo' => true]),
             'persona' => new Personas(),
+            // NUEVO (mejora 4): bloque "Dirección" de Datos (al dar de alta, vacío).
+            'direccionPrincipal' => null,
+            'municipios' => $this->direcciones()->municipiosParaElegir(),
         ]);
     }
 
@@ -70,7 +75,8 @@ class AlumnosController extends Controlador
     public function store(Request $request): RedirectResponse
     {
         // 1. Comprobar los datos del formulario (si algo falla, vuelve al formulario con los errores).
-        [$datosPersona, $datosAlumno] = $this->validar($request);
+        // NUEVO (mejora 4): $datosDireccion = el bloque "Dirección" de Datos.
+        [$datosPersona, $datosAlumno, $datosDireccion] = $this->validar($request);
 
         // 2. FICHA ÚNICA (SCRUM-224): ¿existe ya una persona con ese mismo documento?
         $persona = null;
@@ -109,13 +115,19 @@ class AlumnosController extends Controlador
         // 3. Guardar. DB::transaction hace que se guarden las dos tablas o ninguna:
         //    si falla el alumno, tampoco se queda guardada la persona.
         try {
-            DB::transaction(function () use ($persona, $datosPersona, $datosAlumno) {
+            DB::transaction(function () use ($persona, $datosPersona, $datosAlumno, $datosDireccion) {
                 $usuarioRolId = $this->usuarioRolId();
 
                 // Si la persona no existía, se crea. Si existía (por ejemplo, ya era tutor),
                 // se reutiliza tal cual y no se tocan sus datos.
                 if (!$persona) {
                     $persona = Personas::create($datosPersona + ['persona_id_created' => $usuarioRolId]);
+                }
+
+                // NUEVO (mejora 4): su dirección principal, si se ha escrito. Si la persona ya
+                // existía y ya tenía dirección principal, no se toca (igual que sus datos).
+                if (! $this->direcciones()->principalDePersona($persona->id)) {
+                    $this->direcciones()->guardarPrincipalDePersona($persona->id, $datosDireccion, $usuarioRolId);
                 }
 
                 // Se crea la ficha de alumno de esa persona.
@@ -129,13 +141,22 @@ class AlumnosController extends Controlador
             return back()->withInput()->withErrors(['general' => $this->mensajeError($e)]);
         }
 
+        // NUEVO (mejora 3A): si se ha pulsado "Guardar y crear otro", se vuelve al formulario vacío
+        // para seguir dando de alta, con un mensaje verde que dice a quién se acaba de guardar.
+        if ($request->boolean('crear_otro')) {
+            return redirect()->route('alumnos.create')
+                ->with('success', 'Alumno ' . $datosPersona['nombre'] . ' ' . $datosPersona['apellidos']
+                    . ' dado de alta. Ya puedes crear el siguiente.');
+        }
+
         // 4. Volver al listado con un mensaje verde.
         return redirect()->route('alumnos.index')->with('success', 'El alumno se ha dado de alta correctamente.');
     }
 
     // FORMULARIO para modificar un alumno (ruta GET /alumnos/{alumno}/editar).
     // Laravel busca solo el alumno con ese id y lo pasa en $alumno.
-    public function edit(Alumnos $alumno): View
+    // NUEVO (mejora 4): Laravel entrega también el servicio de direcciones ($direcciones).
+    public function edit(Alumnos $alumno, DireccionesPersonasService $direcciones): View
     {
             return view('alumnos.formulario', [
             'alumno' => $alumno,
@@ -148,6 +169,11 @@ class AlumnosController extends Controlador
                 Inscripciones::historial()->where('i.alumno_id', $alumno->id),
                 'e.id'
             )->get(),
+            // NUEVO (mejora 4): sus direcciones (tarjeta "Direcciones" de la ficha).
+            'direcciones' => $direcciones->dePersona($alumno->persona_id),
+            // NUEVO (mejora 4): la principal va también en el bloque "Dirección" de Datos.
+            'direccionPrincipal' => $direcciones->principalDePersona($alumno->persona_id),
+            'municipios' => $direcciones->municipiosParaElegir(),
         ]);
     }
 
@@ -155,15 +181,18 @@ class AlumnosController extends Controlador
     public function update(Request $request, Alumnos $alumno): RedirectResponse
     {
         // Se comprueba el formulario. Se pasa la persona para que no choque con su propio documento.
-        [$datosPersona, $datosAlumno] = $this->validar($request, $alumno->persona);
+        [$datosPersona, $datosAlumno, $datosDireccion] = $this->validar($request, $alumno->persona);
 
         try {
-            DB::transaction(function () use ($alumno, $datosPersona, $datosAlumno) {
+            DB::transaction(function () use ($alumno, $datosPersona, $datosAlumno, $datosDireccion) {
                 $usuarioRolId = $this->usuarioRolId();
 
                 // Se actualizan las dos tablas: los datos personales y la ficha de alumno.
                 $alumno->persona->update($datosPersona + ['persona_id_updated' => $usuarioRolId]);
                 $alumno->update($datosAlumno + ['persona_id_updated' => $usuarioRolId]);
+
+                // NUEVO (mejora 4): y su dirección principal (bloque "Dirección" de Datos).
+                $this->direcciones()->guardarPrincipalDePersona($alumno->persona_id, $datosDireccion, $usuarioRolId);
             });
         } catch (QueryException $e) {
             return back()->withInput()->withErrors(['general' => $this->mensajeError($e)]);
@@ -173,7 +202,7 @@ class AlumnosController extends Controlador
     }
 
     // COMPROBAR el formulario (lo usan store y update).
-    // Devuelve dos listas: los datos de la persona y los datos del alumno.
+    // Devuelve tres listas: los datos de la persona, los del alumno y (NUEVO, mejora 4) los de su dirección.
     // $persona: la persona que se está editando (vacío al dar de alta).
     private function validar(Request $request, ?Personas $persona = null): array
     {
@@ -204,7 +233,8 @@ class AlumnosController extends Controlador
             'correo_electronico' => ['nullable', 'email', 'max:160'],
             'telefono' => ['nullable', 'string', 'max:40'],
             'observaciones' => ['nullable', 'string', 'max:2000'],
-        ], [
+        // NUEVO (mejora 4): reglas del bloque "Dirección" (obligatorio solo si ya tiene principal).
+        ] + $this->reglasDireccion($persona), [
             // Mensajes de error en castellano.
             'nombre.required' => 'Introduce el nombre.',
             'apellidos.required' => 'Introduce los apellidos.',
@@ -216,7 +246,7 @@ class AlumnosController extends Controlador
             'fecha_nacimiento.date' => 'La fecha de nacimiento no es válida.',
             'fecha_nacimiento.before_or_equal' => 'La fecha de nacimiento no puede ser futura.',
             'correo_electronico.email' => 'Introduce un email válido.',
-        ]);
+        ] + $this->direcciones()->mensajesPrincipal());
 
         // Se reparten los datos: unos van a personas y otros a alumnos.
         $datosPersona = [
@@ -235,7 +265,22 @@ class AlumnosController extends Controlador
             'activo' => $request->boolean('activo'),
         ];
 
-        return [$datosPersona, $datosAlumno];
+        return [$datosPersona, $datosAlumno, $this->direcciones()->datosPrincipal($datos)];
+    }
+
+    // NUEVO (mejora 4): el servicio de direcciones de personas.
+    private function direcciones(): DireccionesPersonasService
+    {
+        return app(DireccionesPersonasService::class);
+    }
+
+    // NUEVO (mejora 4): reglas del bloque "Dirección". Si la persona ya tiene dirección
+    // principal, no se puede dejar en blanco; si no, es opcional.
+    private function reglasDireccion(?Personas $persona): array
+    {
+        $tienePrincipal = $persona && $this->direcciones()->principalDePersona($persona->id);
+
+        return $this->direcciones()->reglasPrincipal((bool) $tienePrincipal);
     }
 
     // Convierte un error de la base de datos en un mensaje para el usuario.

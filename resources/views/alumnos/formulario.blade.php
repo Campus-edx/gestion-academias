@@ -75,6 +75,9 @@
                     @error('fecha_nacimiento')<div class="form-error">{{ $message }}</div>@enderror
                 </div>
 
+                {{-- NUEVO (mejora 4): bloque "Dirección" (su dirección principal), dentro de Datos. --}}
+                @include('contactos.personas._direccion_datos')
+
                 {{-- Observaciones: textarea es un cuadro de texto de varias líneas. La clase "full"
                      hace que ocupe todo el ancho. --}}
                 <div class="form-group full">
@@ -106,6 +109,12 @@
             <div class="form-actions">
                 <a class="btn btn-secondary" href="{{ route('alumnos.index') }}">Cancelar</a>
                 <button class="btn btn-primary" type="submit">Guardar</button>
+                {{-- NUEVO (mejora 3A): solo al dar de alta. Guarda y deja el formulario vacío para el siguiente.
+                     name/value: el controlador sabe qué botón se ha pulsado mirando "crear_otro".
+                     Va DESPUÉS de Guardar a propósito: al pulsar Intro se usa el primer botón (Guardar). --}}
+                @unless($alumno->exists)
+                    <button class="btn btn-secondary" type="submit" name="crear_otro" value="1">Guardar y crear otro</button>
+                @endunless
             </div>
         </form>
     </div>
@@ -151,6 +160,11 @@
         </div>
     </div>
 </div>
+@endif
+
+{{-- NUEVO (mejora 4): direcciones del alumno (las de su persona). Solo en la ficha, no al dar de alta. --}}
+@if($alumno->exists)
+    @include('contactos.personas._direcciones', ['persona' => $persona, 'direcciones' => $direcciones, 'desde' => 'alumno'])
 @endif
 
 @if($alumno->exists)

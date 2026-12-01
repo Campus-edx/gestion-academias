@@ -125,6 +125,10 @@ $colorPrincipal = $empresa?->color_principal ?: '#0d6efd';
             <a class="nav-link {{ request()->routeIs('inscripciones.*') ? 'active' : '' }}" href="{{ route('inscripciones.index') }}">
                 <span class="nav-icon">✓</span> Inscripciones
             </a>
+            {{-- NUEVO: ocupación de cursos y grupos (plazas, inscritos y alumnos de cada grupo). --}}
+            <a class="nav-link {{ request()->routeIs('ocupacion.*') ? 'active' : '' }}" href="{{ route('ocupacion.index') }}">
+                <span class="nav-icon">▦</span> Ocupación
+            </a>
 
 
             {{-- NUEVO: sección de Profesorado del menú. --}}
@@ -190,6 +194,13 @@ $colorPrincipal = $empresa?->color_principal ?: '#0d6efd';
             {{-- Barra superior: título de la pantalla y nombre de la empresa --}}
             <header class="topbar">
                 <div class="topbar-title">@yield('topbar', 'Inicio')</div>
+                {{-- Buscador global (mejora 2): se puede usar desde cualquier pantalla. --}}
+                <form class="topbar-search" method="GET" action="{{ route('buscar') }}" role="search">
+                    <input class="form-control" type="search" name="q" aria-label="Buscar"
+                           value="{{ request()->routeIs('buscar') ? request('q') : '' }}"
+                           placeholder="Buscar alumno, DNI, teléfono, curso…">
+                </form>
+
                 @if ($empresa)
                 <div class="topbar-company">{{ $empresa->nombre_comercial ?: $empresa->razon_social }}</div>
                 @endif

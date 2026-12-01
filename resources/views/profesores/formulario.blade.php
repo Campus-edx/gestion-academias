@@ -69,6 +69,9 @@
                     @error('fecha_nacimiento')<div class="form-error">{{ $message }}</div>@enderror
                 </div>
 
+                {{-- NUEVO (mejora 4): bloque "Dirección" (su dirección principal), dentro de Datos. --}}
+                @include('contactos.personas._direccion_datos')
+
                 {{-- Datos profesionales (tabla profesores). --}}
                 <div class="form-group">
                     <label class="form-label" for="especialidad">Especialidad</label>
@@ -406,6 +409,9 @@
         </form>
     </div>
 </div>
+
+{{-- NUEVO (mejora 4): direcciones del profesor (las de su persona). --}}
+@include('contactos.personas._direcciones', ['persona' => $persona, 'direcciones' => $direcciones, 'desde' => 'profesor'])
 
 @endif
 @endsection

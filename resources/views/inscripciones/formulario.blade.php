@@ -29,7 +29,7 @@
                         <option value="">Elige…</option>
                         @foreach($grupos as $grupo)
                             {{-- @disabled: no se puede elegir si no quedan plazas. --}}
-                            <option value="{{ $grupo->id }}" @selected((string) old('grupo_id') === (string) $grupo->id) @disabled($grupo->plazas_libres <= 0)>
+                            <option value="{{ $grupo->id }}" @selected((string) old('grupo_id', request('grupo_id')) === (string) $grupo->id) @disabled($grupo->plazas_libres <= 0)>
                                 {{ $grupo->curso }} · {{ $grupo->grupo }} ({{ $grupo->centro }})
                                 — del {{ \Carbon\Carbon::parse($grupo->fecha_inicio)->format('d/m/Y') }} al {{ \Carbon\Carbon::parse($grupo->fecha_fin)->format('d/m/Y') }}
                                 — {{ $grupo->plazas_libres }} {{ $grupo->plazas_libres == 1 ? 'plaza libre' : 'plazas libres' }}
