@@ -1,5 +1,9 @@
-{{-- Ficha del curso. Sirve para crear y para editar. Al editar aparecen dos tarjetas más:
-     los módulos del curso y el equipamiento que necesita su aula. --}}
+{{-- Ficha del curso. Sirve para crear y para editar.
+     NUEVO (mejora 4):
+       · Al CREAR: solo lo imprescindible (nombre, categoría, modalidad y alumnos por grupo).
+         Lo demás va plegado en "Más opciones" (etiqueta <details> de HTML: sin JavaScript).
+       · Al EDITAR: la ficha va en pestañas (Datos · Módulos · Equipamiento · Grupos).
+         Cada pestaña es un enlace (?pestana=...) y solo se dibuja la abierta. --}}
 @extends('plantillas.principal')
 
 @section('title', $curso->exists ? 'Ficha del curso' : 'Nuevo curso')
@@ -12,105 +16,74 @@
         <h1>{{ $curso->exists ? $curso->nombre : 'Nuevo curso' }}</h1>
         @if($curso->exists)
             <p>Duración total: {{ $horasTotales }} horas (suma de sus módulos).</p>
+        @else
+            <p>Rellena lo básico. Los módulos y el equipamiento se añaden después, en la ficha.</p>
         @endif
     </div>
     <a class="btn btn-secondary" href="{{ route('cursos.index') }}">Volver al listado</a>
 </div>
 
-{{-- ═══════════ 1. DATOS DEL CURSO ═══════════ --}}
+@if(! $curso->exists)
+
+{{-- ═══════════ ALTA: lo mínimo + "Más opciones" ═══════════ --}}
 <div class="card">
     <div class="card-body">
-        <h2>Datos del curso</h2>
-
-        <form method="POST" action="{{ $curso->exists ? route('cursos.update', $curso) : route('cursos.store') }}">
+        <form method="POST" action="{{ route('cursos.store') }}">
             @csrf
-            @if($curso->exists)
-                @method('PUT')
-            @endif
 
             <div class="form-grid">
-                {{-- Empresa: solo sale al crear si el usuario no tiene empresa (administrador general).
-                     Si la tiene, el curso es de su empresa y no se pregunta. --}}
-                @if($empresas->isNotEmpty())
-                    <div class="form-group">
-                        <label class="form-label" for="empresa_id">Empresa</label>
-                        <select class="form-select" id="empresa_id" name="empresa_id">
-                            <option value="">Elige…</option>
-                            @foreach($empresas as $empresa)
-                                <option value="{{ $empresa->id }}" @selected((string) old('empresa_id') === (string) $empresa->id)>{{ $empresa->nombre_comercial ?: $empresa->razon_social }}</option>
-                            @endforeach
-                        </select>
-                        @error('empresa_id')<div class="form-error">{{ $message }}</div>@enderror
-                    </div>
-                @endif
+                @include('cursos._campos_basicos')
+            </div>
 
-                <div class="form-group">
-                    <label class="form-label" for="nombre">Nombre</label>
-                    <input class="form-control" id="nombre" name="nombre" type="text" value="{{ old('nombre', $curso->nombre) }}">
-                    @error('nombre')<div class="form-error">{{ $message }}</div>@enderror
+            {{-- Se abre sola si alguno de sus campos trae un error. --}}
+            <details class="mas-opciones" @if($errors->hasAny(['tipo_espacio_id', 'edad_minima', 'edad_maxima', 'descripcion'])) open @endif>
+                <summary>Más opciones: tipo de aula, edades, descripción</summary>
+                <div class="form-grid">
+                    @include('cursos._campos_mas')
                 </div>
+            </details>
 
-                <div class="form-group">
-                    <label class="form-label" for="categoria_curso_id">Categoría</label>
-                    <select class="form-select" id="categoria_curso_id" name="categoria_curso_id">
-                        <option value="">Elige…</option>
-                        @foreach($categorias as $categoria)
-                            <option value="{{ $categoria->id }}" @selected((string) old('categoria_curso_id', $curso->categoria_curso_id) === (string) $categoria->id)>{{ $categoria->nombre }}</option>
-                        @endforeach
-                    </select>
-                    @error('categoria_curso_id')<div class="form-error">{{ $message }}</div>@enderror
-                </div>
+            <div class="form-actions">
+                <a class="btn btn-secondary" href="{{ route('cursos.index') }}">Cancelar</a>
+                <button class="btn btn-primary" type="submit">Crear curso</button>
+            </div>
+        </form>
+    </div>
+</div>
 
-                <div class="form-group">
-                    <label class="form-label" for="modalidad">Modalidad</label>
-                    <select class="form-select" id="modalidad" name="modalidad">
-                        @foreach(['presencial' => 'Presencial', 'online' => 'Online', 'mixta' => 'Mixta'] as $valor => $texto)
-                            <option value="{{ $valor }}" @selected(old('modalidad', $curso->modalidad) === $valor)>{{ $texto }}</option>
-                        @endforeach
-                    </select>
-                    @error('modalidad')<div class="form-error">{{ $message }}</div>@enderror
-                </div>
+@else
 
-                {{-- Tipo de aula que necesita. Vacío = cualquiera. Si el curso es online, se ignora. --}}
-                <div class="form-group">
-                    <label class="form-label" for="tipo_espacio_id">Tipo de aula que necesita</label>
-                    <select class="form-select" id="tipo_espacio_id" name="tipo_espacio_id">
-                        <option value="">Cualquiera</option>
-                        @foreach($tiposEspacio as $tipo)
-                            <option value="{{ $tipo->id }}" @selected((string) old('tipo_espacio_id', $curso->tipo_espacio_id) === (string) $tipo->id)>{{ $tipo->nombre }}</option>
-                        @endforeach
-                    </select>
-                    @error('tipo_espacio_id')<div class="form-error">{{ $message }}</div>@enderror
-                </div>
+{{-- ═══════════ FICHA: pestañas ═══════════ --}}
+@php
+    // Número que sale al lado de cada pestaña (vacío = ninguno).
+    $contadores = [
+        'modulos' => $modulosDelCurso->count(),
+        'equipamiento' => $equipamientoDelCurso->count(),
+        'grupos' => $gruposDelCurso->count(),
+    ];
+@endphp
+<nav class="pestanas" aria-label="Secciones del curso">
+    @foreach($pestanas as $clave => $texto)
+        <a class="pestana {{ $pestana === $clave ? 'activa' : '' }}"
+           href="{{ route('cursos.edit', [$curso, 'pestana' => $clave]) }}"
+           @if($pestana === $clave) aria-current="page" @endif>
+            {{ $texto }}
+            @isset($contadores[$clave])<span class="pestana-numero">{{ $contadores[$clave] }}</span>@endisset
+        </a>
+    @endforeach
+</nav>
 
-                {{-- Números: type="number" con mínimo y máximo. --}}
-                @foreach([
-                    'min_alumnos' => 'Mínimo de alumnos para abrir un grupo',
-                    'max_alumnos' => 'Máximo de alumnos por grupo',
-                    'edad_minima' => 'Edad mínima (opcional)',
-                    'edad_maxima' => 'Edad máxima (opcional)',
-                ] as $campo => $etiqueta)
-                    <div class="form-group">
-                        <label class="form-label" for="{{ $campo }}">{{ $etiqueta }}</label>
-                        <input class="form-control" id="{{ $campo }}" name="{{ $campo }}" type="number" min="0" max="255"
-                               value="{{ old($campo, $curso->$campo) }}">
-                        @error($campo)<div class="form-error">{{ $message }}</div>@enderror
-                    </div>
-                @endforeach
+@if($pestana === 'datos')
+{{-- ── DATOS DEL CURSO ── --}}
+<div class="card">
+    <div class="card-body">
+        <form method="POST" action="{{ route('cursos.update', $curso) }}">
+            @csrf
+            @method('PUT')
 
-                <div class="form-group full">
-                    <label class="form-label" for="descripcion">Descripción</label>
-                    <textarea class="form-control" id="descripcion" name="descripcion" rows="3">{{ old('descripcion', $curso->descripcion) }}</textarea>
-                    @error('descripcion')<div class="form-error">{{ $message }}</div>@enderror
-                </div>
-
-                {{-- Desmarcar = el curso deja de ofrecerse (no se borra). --}}
-                <div class="form-group">
-                    <label class="checkbox-row">
-                        <input type="checkbox" name="activo" value="1" @checked(old('activo', $curso->activo))>
-                        Activo
-                    </label>
-                </div>
+            <div class="form-grid">
+                @include('cursos._campos_basicos')
+                @include('cursos._campos_mas')
             </div>
 
             <div class="form-actions">
@@ -120,14 +93,12 @@
         </form>
     </div>
 </div>
+@endif
 
-@if($curso->exists)
-
-{{-- ═══════════ 2. MÓDULOS DEL CURSO ═══════════ --}}
+@if($pestana === 'modulos')
+{{-- ── MÓDULOS DEL CURSO ── --}}
 <div class="card" id="modulos">
     <div class="card-body">
-        <h2>Módulos del curso</h2>
-
         {{-- Errores de esta tarjeta (saco "modulo"). --}}
         @if($errors->modulo->any())
             <div class="alert alert-danger">
@@ -190,11 +161,12 @@
         </form>
     </div>
 </div>
+@endif
 
-{{-- ═══════════ 3. EQUIPAMIENTO QUE NECESITA SU AULA ═══════════ --}}
+@if($pestana === 'equipamiento')
+{{-- ── EQUIPAMIENTO QUE NECESITA SU AULA ── --}}
 <div class="card" id="equipamiento">
     <div class="card-body">
-        <h2>Equipamiento que necesita el aula</h2>
         <p class="form-help">Lo usa la búsqueda de aulas: solo se proponen aulas que lo tengan.</p>
 
         @if($errors->equipamiento->any())
@@ -252,6 +224,34 @@
         </form>
     </div>
 </div>
+@endif
+
+@if($pestana === 'grupos')
+{{-- ── GRUPOS DE ESTE CURSO (solo consulta; los grupos los crea la Persona 3) ── --}}
+<div class="card">
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>Grupo</th><th>Centro</th><th>Estado</th><th>Matriculados</th><th>Libres</th><th></th></tr></thead>
+            <tbody>
+                @forelse($gruposDelCurso as $grupo)
+                    <tr>
+                        <td>{{ $grupo->nombre }}</td>
+                        <td>{{ $grupo->centro }}</td>
+                        <td>{{ str_replace('_', ' ', $grupo->estado) }}</td>
+                        <td>{{ $grupo->matriculados }} / {{ $grupo->capacidad_maxima }}</td>
+                        <td>{{ max(0, (int) $grupo->plazas_libres) }}</td>
+                        <td class="actions">
+                            <a class="btn btn-secondary btn-sm" href="{{ route('ocupacion.grupo', $grupo->id) }}">Ver alumnos</a>
+                        </td>
+                    </tr>
+                @empty
+                    <tr><td colspan="6" class="empty-state">Este curso todavía no tiene grupos.</td></tr>
+                @endforelse
+            </tbody>
+        </table>
+    </div>
+</div>
+@endif
 
 @endif
 @endsection

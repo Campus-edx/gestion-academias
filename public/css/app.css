@@ -667,3 +667,50 @@ tr:last-child td {
     margin: 0 10px;
   }
 }
+/* Pestañas: una fila de enlaces; la abierta, subrayada con el color de la empresa. */
+.pestanas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 18px;
+}
+.pestana {
+  padding: 10px 16px;
+  text-decoration: none;
+  color: var(--muted);
+  font-weight: 600;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -1px;
+}
+.pestana:hover {
+  color: inherit;
+}
+.pestana.activa {
+  color: var(--primary);
+  border-bottom-color: var(--primary);
+}
+.pestana-numero {
+  display: inline-block;
+  min-width: 20px;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: var(--border);
+  color: inherit;
+  font-size: 12px;
+  text-align: center;
+}
+
+/* "Más opciones": se pliega y despliega sin JavaScript (etiqueta <details>). */
+.mas-opciones {
+  margin: 18px 0 6px;
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+}
+.mas-opciones > summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--primary);
+  margin-bottom: 14px;
+}
