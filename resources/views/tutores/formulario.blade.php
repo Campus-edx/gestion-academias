@@ -73,6 +73,9 @@
                     @error('fecha_nacimiento')<div class="form-error">{{ $message }}</div>@enderror
                 </div>
 
+                {{-- NUEVO (mejora 4): bloque "Dirección" (su dirección principal), dentro de Datos. --}}
+                @include('contactos.personas._direccion_datos')
+
                 @if(session('posible_duplicado'))
                     <div class="form-group">
                         <label class="checkbox-row">
@@ -172,6 +175,9 @@
         </form>
     </div>
 </div>
+
+{{-- NUEVO (mejora 4): direcciones del tutor (las de su persona). --}}
+@include('contactos.personas._direcciones', ['persona' => $persona, 'direcciones' => $direcciones, 'desde' => 'tutor'])
 
 @endif
 @endsection

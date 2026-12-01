@@ -59,19 +59,45 @@ class CursosController extends Controlador
             'persona_id_created' => $this->usuarioRolId(),
         ]);
 
-        // A la ficha, para añadirle los módulos.
-        return redirect()->route('cursos.edit', $curso)
+        // A la ficha, directamente en la pestaña "Módulos", para añadírselos.
+        // NUEVO (mejora 4): ['pestana' => 'modulos'] abre esa pestaña.
+        return redirect()->route('cursos.edit', [$curso, 'pestana' => 'modulos'])
             ->with('success', 'Curso creado. Ahora añade sus módulos.');
     }
 
     // FICHA del curso (ruta GET /cursos/{curso}/editar).
+    // NUEVO (mejora 4): la ficha va en pestañas: Datos · Módulos · Equipamiento · Grupos.
+    // La pestaña abierta llega en la dirección (?pestana=modulos). Si una tarjeta trae errores,
+    // se abre la suya aunque no se haya pedido.
     public function edit(Request $request, Cursos $curso): View
     {
         // Seguridad: solo los cursos de la empresa del usuario (si no, "no encontrado").
         $this->abortarSiNoEsMiEmpresa($curso->empresa_id);
 
-        return view('cursos.formulario', $this->datosFormulario($curso));
+        $pestana = $request->query('pestana', 'datos');
+        $errores = session('errors');
+        if ($errores?->hasBag('modulo') && $errores->getBag('modulo')->any()) {
+            $pestana = 'modulos';
+        } elseif ($errores?->hasBag('equipamiento') && $errores->getBag('equipamiento')->any()) {
+            $pestana = 'equipamiento';
+        }
+        if (! array_key_exists($pestana, self::PESTANAS)) {
+            $pestana = 'datos';
+        }
+
+        return view('cursos.formulario', $this->datosFormulario($curso) + [
+            'pestana' => $pestana,
+            'pestanas' => self::PESTANAS,
+        ]);
     }
+
+    // NUEVO (mejora 4): las pestañas de la ficha (valor en la dirección => texto).
+    private const PESTANAS = [
+        'datos' => 'Datos',
+        'modulos' => 'Módulos',
+        'equipamiento' => 'Equipamiento',
+        'grupos' => 'Grupos',
+    ];
 
     // GUARDAR los cambios (ruta PUT /cursos/{curso}).
     public function update(Request $request, Cursos $curso): RedirectResponse
@@ -82,7 +108,7 @@ class CursosController extends Controlador
 
         $curso->update($datos + ['persona_id_updated' => $this->usuarioRolId()]);
 
-        return redirect()->route('cursos.edit', $curso)->with('success', 'Curso actualizado.');
+        return redirect()->route('cursos.edit', [$curso, 'pestana' => 'datos'])->with('success', 'Curso actualizado.');
     }
 
     // Lo que necesita la vista: el curso, los desplegables y, en la ficha, sus módulos y equipamiento.
@@ -112,6 +138,14 @@ class CursosController extends Controlador
             // Horas totales, de la vista v_cursos_horas (0 si es nuevo).
             'horasTotales' => $curso->exists
                 ? (int) DB::table('v_cursos_horas')->where('curso_id', $curso->id)->value('horas_totales') : 0,
+            // NUEVO (mejora 4): pestaña "Grupos": los grupos de este curso con sus plazas (vista v_grupos_plazas).
+            'gruposDelCurso' => $curso->exists
+                ? DB::table('v_grupos_plazas as vp')
+                    ->join('centros as ce', 'ce.id', '=', 'vp.centro_id')
+                    ->where('vp.curso_id', $curso->id)
+                    ->orderBy('vp.nombre')
+                    ->get(['vp.id', 'vp.nombre', 'vp.estado', 'ce.nombre as centro', 'vp.matriculados', 'vp.capacidad_maxima', 'vp.plazas_libres'])
+                : collect(),
         ];
     }
 

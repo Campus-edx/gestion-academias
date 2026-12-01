@@ -75,6 +75,9 @@
                     @error('fecha_nacimiento')<div class="form-error">{{ $message }}</div>@enderror
                 </div>
 
+                {{-- NUEVO (mejora 4): bloque "Dirección" (su dirección principal), dentro de Datos. --}}
+                @include('contactos.personas._direccion_datos')
+
                 {{-- Observaciones: textarea es un cuadro de texto de varias líneas. La clase "full"
                      hace que ocupe todo el ancho. --}}
                 <div class="form-group full">
@@ -157,6 +160,11 @@
         </div>
     </div>
 </div>
+@endif
+
+{{-- NUEVO (mejora 4): direcciones del alumno (las de su persona). Solo en la ficha, no al dar de alta. --}}
+@if($alumno->exists)
+    @include('contactos.personas._direcciones', ['persona' => $persona, 'direcciones' => $direcciones, 'desde' => 'alumno'])
 @endif
 
 @if($alumno->exists)

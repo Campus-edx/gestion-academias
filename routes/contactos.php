@@ -5,6 +5,7 @@ use App\Http\Controllers\CentrosController;
 use App\Http\Controllers\Contactos\DireccionesController;
 use App\Http\Controllers\Contactos\TelefonosController;
 use App\Http\Controllers\Contactos\CorreosElectronicosController;
+use App\Http\Controllers\Contactos\DireccionesPersonasController;
 
 Route::middleware(['web', 'auth'])->prefix('contactos')->name('contactos.')->group(function () {
 
@@ -88,4 +89,24 @@ Route::middleware(['web', 'auth'])->prefix('contactos')->name('contactos.')->gro
     // Listado de grupos de un centro
     Route::get('/centros/{id}/grupos', [CentrosController::class, 'grupos'])
         ->name('centros.grupos');
+        
+     // DIRECCIONES DE PERSONAS (alumnos y tutores) · mejora 4
+    Route::get('/personas/{personaId}/direcciones/crear', [DireccionesPersonasController::class, 'create'])
+        ->whereNumber('personaId')->name('personas.direcciones.create');
+
+    Route::post('/personas/{personaId}/direcciones', [DireccionesPersonasController::class, 'store'])
+        ->whereNumber('personaId')->name('personas.direcciones.store');
+
+    Route::get('/personas/{personaId}/direcciones/{relacionId}/editar', [DireccionesPersonasController::class, 'edit'])
+        ->whereNumber(['personaId', 'relacionId'])->name('personas.direcciones.edit');
+
+    Route::put('/personas/{personaId}/direcciones/{relacionId}', [DireccionesPersonasController::class, 'update'])
+        ->whereNumber(['personaId', 'relacionId'])->name('personas.direcciones.update');
+
+    Route::post('/personas/{personaId}/direcciones/{relacionId}/principal', [DireccionesPersonasController::class, 'marcarPrincipal'])
+        ->whereNumber(['personaId', 'relacionId'])->name('personas.direcciones.principal');
+
+    Route::delete('/personas/{personaId}/direcciones/{relacionId}', [DireccionesPersonasController::class, 'destroy'])
+        ->whereNumber(['personaId', 'relacionId'])->name('personas.direcciones.destroy');
+
 });
