@@ -14,10 +14,35 @@
     <a class="btn btn-secondary" href="{{ route('pagos.index') }}">Volver al listado</a>
 </div>
 
+{{-- Solo el administrador general (sin empresa): elige con qué empresa cobra.
+     Es un formulario GET: al pulsar "Cambiar" se recarga con los pagadores de esa empresa. --}}
+@if($empresasParaCobrar->isNotEmpty())
+    <div class="card">
+        <div class="card-body">
+            <form method="GET" action="{{ route('pagos.create') }}" class="form-grid">
+                <div class="form-group">
+                    <label class="form-label" for="empresa_elegida">Empresa que cobra</label>
+                    <select class="form-select" id="empresa_elegida" name="empresa_id">
+                        @foreach($empresasParaCobrar as $empresa)
+                            <option value="{{ $empresa->id }}" @selected((int) $empresaId === (int) $empresa->id)>{{ $empresa->nombre_comercial ?: $empresa->razon_social }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="form-actions">
+                    <button class="btn btn-secondary" type="submit">Cambiar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+@endif
+
 <div class="card">
     <div class="card-body">
         <form method="POST" action="{{ route('pagos.store') }}">
             @csrf
+
+            {{-- La empresa que cobra (para el administrador general; a los demás se les ignora). --}}
+            <input type="hidden" name="empresa_id" value="{{ $empresaId }}">
 
             <div class="form-grid">
                 <div class="form-group">

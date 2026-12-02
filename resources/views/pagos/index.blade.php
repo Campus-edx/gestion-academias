@@ -18,7 +18,7 @@
 
 <div class="card">
     <div class="card-body">
-        <form method="GET" action="{{ route('pagos.index') }}" class="form-grid">
+        {{-- <formmethod="GET"action="route('pagos.index') " class="form-grid">
             <div class="form-group">
                 <label class="form-label" for="pagador_persona_id">Pagador</label>
                 <select class="form-select" id="pagador_persona_id" name="pagador_persona_id">
@@ -31,7 +31,37 @@
             <div class="form-actions">
                 <button class="btn btn-secondary" type="submit">Filtrar</button>
             </div>
+        </form> --}}
+
+        <form method="GET" action="{{ route('pagos.index') }}" class="form-grid">
+    {{-- Empresa: solo si puede ver más de una (administrador general). --}}
+        @if($empresasVisibles->count() > 1)
+            <div class="form-group">
+                <label class="form-label" for="empresa_id">Empresa</label>
+                <select class="form-select" id="empresa_id" name="empresa_id">
+                    @foreach($empresasVisibles as $empresa)
+                        <option value="{{ $empresa->id }}" @selected((int) $empresaId === (int) $empresa->id)>{{ $empresa->nombre_comercial ?: $empresa->razon_social }}</option>
+                    @endforeach
+                </select>
+            </div>
+        @endif
+
+            <div class="form-group">
+                <label class="form-label" for="pagador_persona_id">Pagador</label>
+                <select class="form-select" id="pagador_persona_id" name="pagador_persona_id">
+                    <option value="">Todos</option>
+                @foreach($pagadores as $pagador)
+                    <option value="{{ $pagador->id }}" @selected((string) $pagadorId === (string) $pagador->id)>{{ $pagador->apellidos }}, {{ $pagador->nombre }}</option>
+                @endforeach
+                </select>
+            </div>
+            <div class="form-actions">
+                <button class="btn btn-secondary" type="submit">Filtrar</button>
+                <a class="btn btn-secondary" href="{{ route('pagos.index') }}">Quitar filtros</a>
+            </div>
         </form>
+        {{-- el filtro de pagador ahora depende de la empresa seleccionada; sin este selector el admin general no puede elegir el contexto. --}}
+
     </div>
 </div>
 
