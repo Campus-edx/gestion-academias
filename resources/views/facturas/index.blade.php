@@ -70,6 +70,15 @@
                 <div>
                     <div class="form-help">{{ $texto }}</div>
                     <strong>{{ number_format((float) $totales[$clave], 2, ',', '.') }} €</strong>
+                    
+                    @if($clave === 'facturado')
+                    {{-- Línea informativa: el total de arriba lleva IVA; aquí se abre en base + IVA. --}}
+                        <div class="form-help">
+                        Base {{ number_format((float) $totales['base'], 2, ',', '.') }} €
+                        + IVA {{ number_format((float) $totales['iva'], 2, ',', '.') }} €
+                        </div>
+                    @endif
+
                 </div>
             @endforeach
         </div>

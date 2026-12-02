@@ -67,6 +67,11 @@ class FacturasController extends Controlador
             'cobrado' => $queCuentan->sum('cobrado'),
             'pendiente' => $queCuentan->sum('pendiente'),
             'vencido' => $queCuentan->where('vencida', 1)->sum('pendiente'),
+            
+            // Desglose informativo del facturado: v_facturas ya trae base e IVA por línea.
+            'base' => $queCuentan->sum('base_imponible'),
+            'iva' => $queCuentan->sum('total_iva'),
+
         ];
 
         return view('facturas.index', [
@@ -280,12 +285,13 @@ class FacturasController extends Controlador
     }
 
     // NUEVO (consultas, SCRUM-380): las empresas cuyas facturas puede consultar el usuario.
-    // Quien tiene 'empresas.ver' (el administrador general) trabaja por encima de las empresas
-    // y puede ver todas; los demás, solo la suya.
+    // Se usa el MISMO criterio que para anular y crear pagos (veTodasLasEmpresas): solo el
+    // administrador general vigente y sin centro trabaja por encima de las empresas y las ve
+    // todas; los demás, solo la suya. Así el listado y las acciones no pueden discrepar.
     private function empresasVisibles(Request $request)
     {
         return DB::table('empresas')
-            ->when(! $request->user()->can('empresas.ver'), fn ($q) => $q->where('id', $request->user()->empresa_id))
+            ->when(! $this->veTodasLasEmpresas(), fn ($q) => $q->where('id', $request->user()->empresa_id ?? 0))
             ->orderBy('razon_social')
             ->get(['id', 'razon_social', 'nombre_comercial']);
     }
