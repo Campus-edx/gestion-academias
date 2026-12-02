@@ -288,11 +288,12 @@ class PagosController extends Controlador
             ->get();
     }
 
-    // Empresas cuyos pagos puede consultar el usuario (mismo criterio que facturas).
+    // Empresas cuyos pagos puede consultar el usuario (mismo criterio que facturas:
+    // solo el administrador general vigente y sin centro ve todas).
     private function empresasVisibles(Request $request)
     {
         return DB::table('empresas')
-            ->when(! $request->user()->can('empresas.ver'), fn ($q) => $q->where('id', $request->user()->empresa_id))
+            ->when(! $this->veTodasLasEmpresas(), fn ($q) => $q->where('id', $request->user()->empresa_id ?? 0))
             ->orderBy('razon_social')
             ->get(['id', 'razon_social', 'nombre_comercial']);
     }
