@@ -115,7 +115,15 @@ $colorPrincipal = $empresa?->color_principal ?: '#0d6efd';
             <a class="nav-link {{ request()->routeIs('tutores.*') ? 'active' : '' }}" href="{{ route('tutores.index') }}">
                 <span class="nav-icon">♥</span> Tutores
             </a>
-            
+            {{-- SCRUM-514: en resources/views/plantillas/principal.blade.php, en la sección "Alumnos y tutores",
+     pega esto DEBAJO del enlace de Tutores (el que termina en "♥</span> Tutores" + </a>). --}}
+
+            {{-- NUEVO (SCRUM-514): catálogo de colegios. --}}
+            @can('alumnos.ver')
+            <a class="nav-link {{ request()->routeIs('colegios.*') ? 'active' : '' }}" href="{{ route('colegios.index') }}">
+                <span class="nav-icon">⌂</span> Colegios
+            </a>
+            @endcan
 
             {{-- NUEVO: enlace al historial de inscripciones. --}}
             <a class="nav-link {{ request()->routeIs('inscripciones.*') ? 'active' : '' }}" href="{{ route('inscripciones.index') }}">

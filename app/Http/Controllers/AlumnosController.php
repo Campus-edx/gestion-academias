@@ -5,6 +5,9 @@ namespace App\Http\Controllers;
 
 // Los dos modelos que usa esta pantalla.
 use App\Models\Alumnos;
+// NUEVO (SCRUM-514): colegio y nivel del alumno.
+use App\Http\Controllers\Colegios\AlumnoColegioController;
+use App\Models\AlumnoColegio;
 use App\Models\Inscripciones\Inscripciones; 
 use App\Models\Personas;
 // NUEVO (mejora 4): el servicio de direcciones de personas (alumnos y tutores).
@@ -174,6 +177,11 @@ class AlumnosController extends Controlador
             // NUEVO (mejora 4): la principal va también en el bloque "Dirección" de Datos.
             'direccionPrincipal' => $direcciones->principalDePersona($alumno->persona_id),
             'municipios' => $direcciones->municipiosParaElegir(),
+            // NUEVO (SCRUM-514): tarjeta "Colegio y nivel" (su historial académico).
+            'historialAcademico' => AlumnoColegioController::historialDe($alumno),
+            'colegiosParaElegir' => AlumnoColegioController::colegiosParaElegir(),
+            'nivelesParaElegir' => AlumnoColegioController::nivelesParaElegir(),
+            'cursoActual' => AlumnoColegio::cursoActual(),
         ]);
     }
 
@@ -299,3 +307,4 @@ class AlumnosController extends Controlador
         return 'No se ha podido guardar. Inténtalo de nuevo o avisa al equipo.';
     }
 }
+
