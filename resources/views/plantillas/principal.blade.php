@@ -100,6 +100,10 @@ $colorPrincipal = $empresa?->color_principal ?: '#0d6efd';
                     <span class="nav-icon">%</span> Descuentos
                 </a>
             @endcan
+            
+                <a class="nav-link {{ request()->routeIs('pagos.*') ? 'active' : '' }}" href="{{ route('pagos.index') }}">
+                    <span class="nav-icon">✓</span> Pagos
+                </a>
 
 
             {{-- NUEVO: sección de Alumnos y tutores del menú. --}}
