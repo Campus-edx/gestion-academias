@@ -167,6 +167,11 @@
     @include('contactos.personas._direcciones', ['persona' => $persona, 'direcciones' => $direcciones, 'desde' => 'alumno'])
 @endif
 
+{{-- NUEVO (SCRUM-514): colegio y nivel por curso académico (historial académico). Solo en la ficha. --}}
+@if($alumno->exists)
+    @include('alumnos._colegios')
+@endif
+
 @if($alumno->exists)
 
 {{-- NUEVO (capítulo de inscripciones): matrículas del alumno (SCRUM-273, 278 y 282). --}}

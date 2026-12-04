@@ -24,6 +24,7 @@ return Application::configure(basePath: dirname(__DIR__))
             require __DIR__ . '/../routes/espacios.php';
             require __DIR__ . '/../routes/sesiones.php';
             require __DIR__ . '/../routes/buscador.php';
+            require __DIR__ . '/../routes/colegios.php';
             require __DIR__ . '/../routes/pagos.php';
         },
         commands: __DIR__ . '/../routes/console.php',
