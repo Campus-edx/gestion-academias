@@ -6,20 +6,20 @@
 @section('content')
 
 @php
-    $diasSeleccionados = old(
-        'dias',
-        $reserva ? $reserva->dias->pluck('dia_semana')->all() : []
-    );
+$diasSeleccionados = old(
+'dias',
+$reserva ? $reserva->dias->pluck('dia_semana')->all() : []
+);
 
-    $diasSemana = [
-        1 => 'Lunes',
-        2 => 'Martes',
-        3 => 'Miércoles',
-        4 => 'Jueves',
-        5 => 'Viernes',
-        6 => 'Sábado',
-        7 => 'Domingo',
-    ];
+$diasSemana = [
+1 => 'Lunes',
+2 => 'Martes',
+3 => 'Miércoles',
+4 => 'Jueves',
+5 => 'Viernes',
+6 => 'Sábado',
+7 => 'Domingo',
+];
 @endphp
 
 <div class="page-heading">
@@ -44,7 +44,7 @@
             @csrf
 
             @if($modoEdicion)
-                @method('PUT')
+            @method('PUT')
             @endif
 
             <div class="form-grid">
@@ -63,16 +63,16 @@
                         <option value="">Seleccionar espacio</option>
 
                         @foreach($espacios as $espacio)
-                            <option value="{{ $espacio->id }}"
-                                @selected(old('espacio_id', $reserva->espacio_id ?? '') == $espacio->id)>
-                                {{ $espacio->nombre }} — {{ $espacio->centro_nombre }}
-                            </option>
+                        <option value="{{ $espacio->id }}"
+                            @selected(old('espacio_id', $reserva->espacio_id ?? '') == $espacio->id)>
+                            {{ $espacio->nombre }} — {{ $espacio->centro_nombre }}
+                        </option>
                         @endforeach
 
                     </select>
 
                     @error('espacio_id')
-                        <div class="form-error">{{ $message }}</div>
+                    <div class="form-error">{{ $message }}</div>
                     @enderror
                 </div>
 
@@ -88,26 +88,26 @@
                         required>
 
                         @foreach([
-                            'clase' => 'Clase',
-                            'reunion' => 'Reunión',
-                            'examen' => 'Examen',
-                            'evento' => 'Evento',
-                            'mantenimiento' => 'Mantenimiento',
-                            'externa' => 'Externa',
-                            'otro' => 'Otro',
+                        'clase' => 'Clase',
+                        'reunion' => 'Reunión',
+                        'examen' => 'Examen',
+                        'evento' => 'Evento',
+                        'mantenimiento' => 'Mantenimiento',
+                        'externa' => 'Externa',
+                        'otro' => 'Otro',
                         ] as $valor => $texto)
 
-                            <option value="{{ $valor }}"
-                                @selected(old('tipo', $reserva->tipo ?? '') == $valor)>
-                                {{ $texto }}
-                            </option>
+                        <option value="{{ $valor }}"
+                            @selected(old('tipo', $reserva->tipo ?? '') == $valor)>
+                            {{ $texto }}
+                        </option>
 
                         @endforeach
 
                     </select>
 
                     @error('tipo')
-                        <div class="form-error">{{ $message }}</div>
+                    <div class="form-error">{{ $message }}</div>
                     @enderror
                 </div>
 
@@ -127,7 +127,7 @@
                         required>
 
                     @error('motivo')
-                        <div class="form-error">{{ $message }}</div>
+                    <div class="form-error">{{ $message }}</div>
                     @enderror
                 </div>
 
@@ -146,7 +146,7 @@
                         required>
 
                     @error('fecha_inicio')
-                        <div class="form-error">{{ $message }}</div>
+                    <div class="form-error">{{ $message }}</div>
                     @enderror
                 </div>
 
@@ -165,7 +165,7 @@
                         required>
 
                     @error('fecha_fin')
-                        <div class="form-error">{{ $message }}</div>
+                    <div class="form-error">{{ $message }}</div>
                     @enderror
                 </div>
 
@@ -184,7 +184,7 @@
                         required>
 
                     @error('hora_inicio')
-                        <div class="form-error">{{ $message }}</div>
+                    <div class="form-error">{{ $message }}</div>
                     @enderror
                 </div>
 
@@ -203,7 +203,7 @@
                         required>
 
                     @error('hora_fin')
-                        <div class="form-error">{{ $message }}</div>
+                    <div class="form-error">{{ $message }}</div>
                     @enderror
                 </div>
 
@@ -219,25 +219,25 @@
 
                 <div class="form-grid">
                     @foreach($diasSemana as $numero => $dia)
-                        <div class="form-group">
-                            <label>
-                                <input
-                                    type="checkbox"
-                                    name="dias[]"
-                                    value="{{ $numero }}"
-                                    @checked(in_array($numero, $diasSeleccionados))>
-                                {{ $dia }}
-                            </label>
-                        </div>
+                    <div class="form-group">
+                        <label>
+                            <input
+                                type="checkbox"
+                                name="dias[]"
+                                value="{{ $numero }}"
+                                @checked(in_array($numero, $diasSeleccionados))>
+                            {{ $dia }}
+                        </label>
+                    </div>
                     @endforeach
                 </div>
 
                 @error('dias')
-                    <div class="form-error">{{ $message }}</div>
+                <div class="form-error">{{ $message }}</div>
                 @enderror
 
                 @error('dias.*')
-                    <div class="form-error">{{ $message }}</div>
+                <div class="form-error">{{ $message }}</div>
                 @enderror
             </div>
 
@@ -254,16 +254,16 @@
                     rows="4">{{ old('observaciones', $reserva->observaciones ?? '') }}</textarea>
 
                 @error('observaciones')
-                    <div class="form-error">{{ $message }}</div>
+                <div class="form-error">{{ $message }}</div>
                 @enderror
             </div>
 
             {{-- Botones --}}
             <div class="form-actions">
 
-                <a href="{{ route('reservas.periodicas.index') }}"
+                <a href="{{ request('return_to', route('reservas.periodicas.index')) }}"
                     class="btn btn-secondary">
-                    Cancelar
+                    Volver
                 </a>
 
                 <button type="submit" class="btn btn-primary">

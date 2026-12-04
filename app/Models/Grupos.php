@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Grupos extends Model
 {
@@ -24,5 +25,15 @@ class Grupos extends Model
     public function centro(): BelongsTo
     {
         return $this->belongsTo(Centros::class, 'centro_id');
+    }
+
+    public function curso(): BelongsTo
+    {
+        return $this->belongsTo(Cursos::class, 'curso_id');
+    }
+
+    public function horarios(): HasMany
+    {
+        return $this->hasMany(HorariosGrupo::class, 'grupo_id');
     }
 }

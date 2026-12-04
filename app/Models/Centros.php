@@ -46,7 +46,7 @@ class Centros extends Model
     }
 
 
-    //............................. Correos electrónicos asociados al centro ........................................
+    //............................. Correos electr├│nicos asociados al centro ........................................
     public function correos(): HasMany
     {
         return $this->hasMany(
@@ -55,7 +55,7 @@ class Centros extends Model
         );
     }
 
-    //............................. Teléfonos asociados al centro ........................................
+    //............................. Tel├®fonos asociados al centro ........................................
     public function telefonos(): HasMany
     {
         return $this->hasMany(
@@ -64,10 +64,23 @@ class Centros extends Model
         );
     }
 
-
     //............................. Grupos asociados al centro ........................................
     public function grupos(): HasMany
     {
         return $this->hasMany(Grupos::class, 'centro_id');
+    }
+
+    //............................. Espacios asociados al centro ........................................
+    public function espacios(): HasMany
+    {
+        return $this->hasMany(Espacios::class, 'centro_id');
+    }
+
+    //............................. Horarios de apertura del centro ........................................
+    public function horariosCentro(): HasMany
+    {
+        return $this->hasMany(HorariosCentro::class, 'centro_id')
+            ->orderBy('dia_semana')
+            ->orderBy('hora_apertura');
     }
 }

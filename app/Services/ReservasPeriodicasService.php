@@ -2,7 +2,7 @@
 
 namespace App\Services;
 
-use App\Models\ReservasPeriodicas;
+use App\Models\Reservas\ReservasPeriodicas;
 use App\Models\Usuarios;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Collection;
@@ -28,7 +28,7 @@ class ReservasPeriodicasService
         return $usuario;
     }
 
-    // Comprueba si el usuario puede acceder al formulario de creación.
+    // Comprueba si el usuario puede acceder al formulario de creaci├│n.
     public function autorizarCreacion(): void
     {
         $usuario = $this->usuarioActual();
@@ -40,7 +40,7 @@ class ReservasPeriodicasService
 
         if (!$puedeCrear) {
             throw new AuthorizationException(
-                'No tienes permiso para crear reservas periódicas.'
+                'No tienes permiso para crear reservas peri├│dicas.'
             );
         }
     }
@@ -74,6 +74,30 @@ class ReservasPeriodicasService
             ->exists();
     }
 
+    //.................................. puedeVerEnCentro ....................................................
+    public function puedeVerEnCentro(int $centroId): bool
+    {
+        try {
+            $this->autorizarCentro($centroId, 'reservas.ver');
+
+            return true;
+        } catch (AuthorizationException $e) {
+            return false;
+        }
+    }
+
+    //.................................. puedeEditarEnCentro ....................................................
+    public function puedeEditarEnCentro(int $centroId): bool
+    {
+        try {
+            $this->autorizarCentro($centroId, 'reservas.editar');
+
+            return true;
+        } catch (AuthorizationException $e) {
+            return false;
+        }
+    }
+
 
     //.................................. esAdministradorGeneral ....................................................
     private function esAdministradorGeneral(
@@ -96,8 +120,7 @@ class ReservasPeriodicasService
     }
 
 
-    // Comprueba que el centro existe, pertenece a una empresa accesible
-    // y el usuario tiene el permiso correspondiente.
+    //.................................. autorizarCentro ....................................................
     private function autorizarCentro(
         int $centroId,
         string $permiso
@@ -137,7 +160,7 @@ class ReservasPeriodicasService
         return $centro;
     }
 
-    // Comprueba el espacio y devuelve su centro.
+    //.................................. autorizarEspacio .....................................................
     private function autorizarEspacio(
         int $espacioId,
         string $permiso
@@ -152,7 +175,7 @@ class ReservasPeriodicasService
 
         if (!$espacio) {
             throw ValidationException::withMessages([
-                'espacio_id' => 'El espacio no existe, está inactivo o no admite reservas.',
+                'espacio_id' => 'El espacio no existe, est├í inactivo o no admite reservas.',
             ]);
         }
 
@@ -164,7 +187,7 @@ class ReservasPeriodicasService
         return $espacio;
     }
 
-    // Identificador de usuario_rol compatible con el centro y el permiso.
+    //.................................. usuarioRolAuditoria ....................................................
     private function usuarioRolAuditoria(
         ?int $usuarioRolId,
         int $centroId,
@@ -203,7 +226,7 @@ class ReservasPeriodicasService
         return $id !== null ? (int) $id : null;
     }
 
-    // Obtiene una reserva y comprueba el permiso sobre su centro.
+    //.................................. obtenerReservaAutorizada ....................................................
     private function obtenerReservaAutorizada(
         int $id,
         string $permiso
@@ -299,7 +322,6 @@ class ReservasPeriodicasService
 
 
     //.................................. listar ....................................................
-    // LISTADO: reservas periódicas visibles para el usuario.
     public function listar(): Collection
     {
         $usuario = $this->usuarioActual();
@@ -339,8 +361,36 @@ class ReservasPeriodicasService
             ->get();
     }
 
+    //.................................. listarPorEspacio ....................................................
+    public function listarPorEspacio(int $espacioId): Collection
+    {
+        $centroId = DB::table('espacios')
+            ->where('id', $espacioId)
+            ->value('centro_id');
+
+        if ($centroId === null) {
+            throw new AuthorizationException(
+                'No se puede localizar el centro de este espacio.'
+            );
+        }
+
+        $this->autorizarCentro(
+            (int) $centroId,
+            'reservas.ver'
+        );
+
+        return ReservasPeriodicas::query()
+            ->with([
+                'dias',
+                'horariosGrupo.grupo',
+            ])
+            ->where('espacio_id', $espacioId)
+            ->where('estado', '!=', 'cancelada')
+            ->orderByDesc('fecha_inicio')
+            ->get();
+    }
+
     //.................................. obtener + obtenerReservaAutorizada ....................................................
-    // FICHA: consulta individual.
     public function obtener(int $id): ReservasPeriodicas
     {
         $reserva = $this->obtenerReservaAutorizada(
@@ -351,7 +401,7 @@ class ReservasPeriodicasService
         return $reserva->load(['espacio', 'dias']);
     }
 
-    // OBTENER PARA EDICIÓN: exige permiso de edición.
+    // OBTENER PARA EDICI├ôN: exige permiso de edici├│n.
     public function obtenerParaEditar(int $id): ReservasPeriodicas
     {
         $reserva = $this->obtenerReservaAutorizada(
@@ -410,7 +460,7 @@ class ReservasPeriodicasService
             ]);
     }
 
-    // CREACIÓN: reserva periódica y sus días en una transacción.
+    //.................................. crear ....................................................
     public function crear(
         array $datos,
         ?int $usuarioRolId = null
@@ -452,7 +502,7 @@ class ReservasPeriodicasService
         });
     }
 
-    // EDICIÓN: actualiza los datos y sincroniza los días.
+    //.................................. actualizar ....................................................
     public function actualizar(
         int $id,
         array $datos,
@@ -500,7 +550,7 @@ class ReservasPeriodicasService
                 $diasActuales
             );
 
-            // Primero añadimos los días nuevos.
+            // Primero a├▒adimos los d├¡as nuevos.
             foreach ($diasAInsertar as $dia) {
                 $reserva->dias()->create([
                     'dia_semana' => $dia,
@@ -508,13 +558,13 @@ class ReservasPeriodicasService
                 ]);
             }
 
-            // Después actualizamos los datos de la reserva.
+            // Despu├®s actualizamos los datos de la reserva.
             $reserva->update([
                 ...$datos,
                 'persona_id_updated' => $auditoriaId,
             ]);
 
-            // Por último eliminamos los días que ya no se necesitan.
+            // Por ├║ltimo eliminamos los d├¡as que ya no se necesitan.
             $reserva->dias()
                 ->whereNotIn('dia_semana', $diasNuevos)
                 ->delete();
@@ -522,7 +572,8 @@ class ReservasPeriodicasService
             return $reserva->fresh(['espacio', 'dias']);
         });
     }
-    // CANCELACIÓN: conserva el registro y cambia su estado.
+
+    //.................................. cancelar ....................................................
     public function cancelar(
         int $id,
         ?int $usuarioRolId = null,
@@ -552,12 +603,12 @@ class ReservasPeriodicasService
                 ->where('reserva_periodica_id', $reserva->id)
                 ->count();
 
-            // Si hay horarios, exigir confirmación expresa.
+            // Si hay horarios, exigir confirmaci├│n expresa.
             if ($horariosVinculados > 0 && !$confirmarHorarios) {
                 throw ValidationException::withMessages([
                     'confirmar_horarios' =>
                     "Esta reserva tiene {$horariosVinculados} horario(s) de grupo vinculado(s). "
-                        . 'Confirma la cancelación para continuar. Los horarios de los grupos no se eliminarán.',
+                        . 'Confirma la cancelaci├│n para continuar. Los horarios de los grupos no se eliminar├ín.',
                 ]);
             }
 
