@@ -2,21 +2,24 @@
 
 namespace App\Http\Controllers\Grupos;
 
+use App\Models\Inscripciones\Inscripciones;
 use App\Http\Controllers\Controlador;
 use App\Services\GruposService;
 use Illuminate\Http\Request;
+use App\Services\HorariosGrupoService;
 use Illuminate\Auth\Access\AuthorizationException;
 
 class GruposController extends Controlador
 {
     protected GruposService $gruposService;
+    protected HorariosGrupoService $horariosService;
 
-    /**
-     * Inyectar el servicio de grupos.
-     */
-    public function __construct(GruposService $gruposService)
-    {
+    public function __construct(
+        GruposService $gruposService,
+        HorariosGrupoService $horariosService
+    ) {
         $this->gruposService = $gruposService;
+        $this->horariosService = $horariosService;
     }
 
     //.................................. index ....................................................
@@ -50,9 +53,58 @@ class GruposController extends Controlador
             (int) $grupo->id
         );
 
+        // Pestaña activa.
+        $pestanas = ['datos', 'horarios', 'alumnos', 'centro'];
+
+        $pestana = request()->query('pestana', 'datos');
+
+        if (!in_array($pestana, $pestanas, true)) {
+            $pestana = 'datos';
+        }
+
+        $horarios = $this->horariosService->listar(
+            (int) $grupo->id
+        );
+
+        // Cargar los datos de las reservas que ya estén vinculadas.
+        $horarios->load('reservaPeriodica.espacio');
+
+        // Reservas compatibles disponibles para cada horario.
+        $reservasDisponiblesPorHorario = [];
+
+        if ($puedeEditar) {
+            foreach ($horarios as $horario) {
+                $reservasDisponiblesPorHorario[$horario->id] =
+                    $this->horariosService->reservasDisponiblesParaHorario(
+                        (int) $grupo->id,
+                        (int) $horario->id
+                    );
+            }
+        }
+
+        // Alumnos con inscripción activa en este grupo.
+        $alumnos = collect();
+        $totalAlumnosInscritos = 0;
+
+        if (in_array($pestana, ['datos', 'alumnos'], true)) {
+            $alumnos = Inscripciones::historial()
+                ->where('i.grupo_id', $grupo->id)
+                ->where('i.estado', 'activa')
+                ->orderBy('p.nombre')
+                ->orderBy('p.apellidos')
+                ->get();
+
+            $totalAlumnosInscritos = $alumnos->count();
+        }
+
         return view('grupos.show', compact(
             'grupo',
-            'puedeEditar'
+            'puedeEditar',
+            'pestana',
+            'horarios',
+            'reservasDisponiblesPorHorario',
+            'alumnos',
+            'totalAlumnosInscritos'
         ));
     }
 
@@ -71,9 +123,7 @@ class GruposController extends Controlador
         ]);
     }
 
-    /**
-     * Obtener cursos, centros y plataformas de una temporada.
-     */
+    //.................................. opciones ....................................................
     public function opciones($temporadaId)
     {
         $opciones = $this->gruposService->opciones(
@@ -87,9 +137,7 @@ class GruposController extends Controlador
         ]);
     }
 
-    /**
-     * Guardar un grupo nuevo.
-     */
+    //.................................. store ....................................................
     public function store(Request $request)
     {
         $this->gruposService->autorizarCreacion();
@@ -104,9 +152,7 @@ class GruposController extends Controlador
             ->with('success', 'El grupo se ha creado correctamente.');
     }
 
-    /**
-     * Mostrar formulario de edición.
-     */
+    //.................................. edit ....................................................
     public function edit($id)
     {
         $grupo = $this->gruposService->obtenerParaEditar(
@@ -124,9 +170,7 @@ class GruposController extends Controlador
         ]);
     }
 
-    /**
-     * Actualizar un grupo existente.
-     */
+    //.................................. update ....................................................
     public function update(Request $request, $id)
     {
         $this->gruposService->actualizar(

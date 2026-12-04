@@ -1,7 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\CentrosController;
+use App\Http\Controllers\Centros\CentrosController;
 use App\Http\Controllers\Contactos\DireccionesController;
 use App\Http\Controllers\Contactos\TelefonosController;
 use App\Http\Controllers\Contactos\CorreosElectronicosController;
@@ -89,8 +89,8 @@ Route::middleware(['web', 'auth'])->prefix('contactos')->name('contactos.')->gro
     // Listado de grupos de un centro
     Route::get('/centros/{id}/grupos', [CentrosController::class, 'grupos'])
         ->name('centros.grupos');
-        
-     // DIRECCIONES DE PERSONAS (alumnos y tutores) · mejora 4
+
+    // DIRECCIONES DE PERSONAS (alumnos y tutores) · mejora 4
     Route::get('/personas/{personaId}/direcciones/crear', [DireccionesPersonasController::class, 'create'])
         ->whereNumber('personaId')->name('personas.direcciones.create');
 
@@ -108,5 +108,4 @@ Route::middleware(['web', 'auth'])->prefix('contactos')->name('contactos.')->gro
 
     Route::delete('/personas/{personaId}/direcciones/{relacionId}', [DireccionesPersonasController::class, 'destroy'])
         ->whereNumber(['personaId', 'relacionId'])->name('personas.direcciones.destroy');
-
 });

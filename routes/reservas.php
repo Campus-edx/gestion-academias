@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Reservas\ReservasPeriodicasController;
+use App\Http\Controllers\Reservas\ReservasEspaciosController;
 
 Route::middleware(['web', 'auth'])->group(function () {
 
@@ -29,4 +30,21 @@ Route::middleware(['web', 'auth'])->group(function () {
     Route::get('/reservas/periodicas/{id}', [ReservasPeriodicasController::class, 'show'])
         ->whereNumber('id')
         ->name('reservas.periodicas.show');
+
+    // Reservas puntuales
+    Route::get('/reservas/puntuales/crear', [ReservasEspaciosController::class, 'create'])
+        ->name('reservas.puntuales.create');
+
+    Route::post('/reservas/puntuales', [ReservasEspaciosController::class, 'store'])
+        ->name('reservas.puntuales.store');
+
+    Route::get('/reservas/puntuales/{id}/editar', [ReservasEspaciosController::class, 'edit'])
+        ->name('reservas.puntuales.edit');
+
+    Route::put('/reservas/puntuales/{id}', [ReservasEspaciosController::class, 'update'])
+        ->name('reservas.puntuales.update');
+
+    Route::patch('/reservas/puntuales/{id}/cancelar', [ReservasEspaciosController::class, 'cancelar'])
+        ->whereNumber('id')
+        ->name('reservas.puntuales.cancelar');
 });
