@@ -17,7 +17,17 @@
     </a>
 </div>
 
+<nav class="pestanas" aria-label="Secciones del centro">
+    @foreach($pestanas as $clave => $texto)
+    <a class="pestana {{ $pestana === $clave ? 'activa' : '' }}"
+        href="{{ route('contactos.centros.show', [$centro->id, 'pestana' => $clave]) }}"
+        @if($pestana===$clave) aria-current="page" @endif>
+        {{ $texto }}
+    </a>
+    @endforeach
+</nav>
 
+@if($pestana === 'datos')
 <div class="card">
     <div class="card-body">
         <h2>Datos generales</h2>
@@ -58,7 +68,9 @@
         @endcan
     </div>
 </div>
+@endif
 
+@if($pestana === 'contactos')
 <div class="page-heading">
     <div>
         <h2>Direcciones</h2>
@@ -391,4 +403,282 @@
         </table>
     </div>
 </div>
+@endif
+
+@if($pestana === 'horarios')
+<div class="page-heading">
+    <div>
+        <h2>Horarios de apertura</h2>
+        <p>Configura los tramos de apertura de este centro.</p>
+    </div>
+</div>
+
+@can('centros.editar', $centro->id)
+<div class="card">
+    <div class="card-body">
+        <h3>Añadir tramo de apertura</h3>
+
+
+        <form method="POST"
+            action="{{ route('contactos.centros.horarios.store', ['centroId' => $centro->id]) }}">
+            @csrf
+
+            <div class="horarios-form-row">
+                <div class="form-group">
+                    <label for="dia_semana">Día de la semana</label>
+                    <select name="dia_semana" id="dia_semana" required>
+                        <option value="">Selecciona un día</option>
+                        <option value="1">Lunes</option>
+                        <option value="2">Martes</option>
+                        <option value="3">Miércoles</option>
+                        <option value="4">Jueves</option>
+                        <option value="5">Viernes</option>
+                        <option value="6">Sábado</option>
+                        <option value="7">Domingo</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="hora_apertura">Hora de apertura</label>
+                    <input type="time" name="hora_apertura"
+                        id="hora_apertura" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="hora_cierre">Hora de cierre</label>
+                    <input type="time" name="hora_cierre"
+                        id="hora_cierre" required>
+                </div>
+
+                <div class="form-group">
+                    <button type="submit" class="btn btn-primary">
+                        Añadir horario
+                    </button>
+                </div>
+            </div>
+        </form>
+
+    </div>
+</div>
+@endcan
+
+<div class="card">
+    <div class="card-body">
+        <h3>Tramos de apertura configurados</h3>
+
+
+        @if($horarios->isEmpty())
+        <p class="empty-state">
+            Este centro todavía no tiene horarios de apertura.
+        </p>
+        @else
+        @foreach($horarios as $horario)
+        <div class="horarios-form-row">
+            @can('centros.editar', $centro->id)
+            <form method="POST"
+                class="horarios-inline-edit"
+                action="{{ route('contactos.centros.horarios.update', [
+                        'centroId' => $centro->id,
+                        'horarioId' => $horario->id,
+                    ]) }}">
+                @csrf
+                @method('PUT')
+
+                <div class="form-group">
+                    <label>Día de la semana</label>
+                    <select name="dia_semana" required>
+                        <option value="1" @selected($horario->dia_semana == 1)>Lunes</option>
+                        <option value="2" @selected($horario->dia_semana == 2)>Martes</option>
+                        <option value="3" @selected($horario->dia_semana == 3)>Miércoles</option>
+                        <option value="4" @selected($horario->dia_semana == 4)>Jueves</option>
+                        <option value="5" @selected($horario->dia_semana == 5)>Viernes</option>
+                        <option value="6" @selected($horario->dia_semana == 6)>Sábado</option>
+                        <option value="7" @selected($horario->dia_semana == 7)>Domingo</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label>Hora de apertura</label>
+                    <input type="time" name="hora_apertura"
+                        value="{{ substr($horario->hora_apertura, 0, 5) }}"
+                        required>
+                </div>
+
+                <div class="form-group">
+                    <label>Hora de cierre</label>
+                    <input type="time" name="hora_cierre"
+                        value="{{ substr($horario->hora_cierre, 0, 5) }}"
+                        required>
+                </div>
+
+                <button type="submit" class="btn btn-primary">
+                    Actualizar
+                </button>
+            </form>
+
+            <form method="POST"
+                class="horarios-inline-delete"
+                action="{{ route('contactos.centros.horarios.destroy', [
+                        'centroId' => $centro->id,
+                        'horarioId' => $horario->id,
+                    ]) }}"
+                onsubmit="return confirm('¿Quieres eliminar este tramo de apertura?');">
+                @csrf
+                @method('DELETE')
+
+                <button type="submit" class="btn btn-secondary">
+                    Eliminar
+                </button>
+            </form>
+            @else
+            <div class="form-group">
+                <label>Día</label>
+                @switch($horario->dia_semana)
+                @case(1) Lunes @break
+                @case(2) Martes @break
+                @case(3) Miércoles @break
+                @case(4) Jueves @break
+                @case(5) Viernes @break
+                @case(6) Sábado @break
+                @case(7) Domingo @break
+                @endswitch
+            </div>
+            <div class="form-group">
+                <label>Apertura</label>
+                {{ substr($horario->hora_apertura, 0, 5) }}
+            </div>
+            <div class="form-group">
+                <label>Cierre</label>
+                {{ substr($horario->hora_cierre, 0, 5) }}
+            </div>
+            @endcan
+        </div>
+        @endforeach
+        @endif
+
+    </div>
+</div>
+
+@endif
+
+
+@if($pestana === 'espacios')
+<div class="page-heading">
+    <div>
+        <h2>Espacios del centro</h2>
+        <p>Consulta y gestiona las aulas y espacios disponibles en este centro.</p>
+    </div>
+
+    @can('centros.editar', $centro->id)
+    <a href="{{ route('espacios.create', ['centro_id' => $centro->id]) }}"
+        class="btn btn-primary">
+        Nuevo espacio
+    </a>
+    @endcan
+</div>
+
+<div class="card">
+    <div class="card-body">
+        @if($espacios->isEmpty())
+        <p class="empty-state">
+            Este centro todavía no tiene espacios registrados.
+        </p>
+        @else
+        <div class="table-responsive">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Nombre</th>
+                        <th>Tipo</th>
+                        <th>Ubicación</th>
+                        <th>Capacidad</th>
+                        <th>Estado</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach($espacios as $espacio)
+                    <tr>
+                        <td>{{ $espacio->nombre }}</td>
+                        <td>{{ $espacio->tipoEspacio?->nombre ?? '—' }}</td>
+                        <td>{{ $espacio->ubicacion ?: '—' }}</td>
+                        <td>{{ $espacio->capacidad }}</td>
+                        <td>
+                            @if($espacio->activo)
+                            <span class="badge badge-success">Activo</span>
+                            @else
+                            <span class="badge badge-secondary">Inactivo</span>
+                            @endif
+                        </td>
+                        <td>
+                            <a href="{{ route('espacios.show', $espacio->id) }}"
+                                class="btn btn-secondary">
+                                Ver espacio
+                            </a>
+                        </td>
+                    </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+        @endif
+    </div>
+</div>
+@endif
+
+{{-- GRUPOS DEL CENTRO --}}
+@if($pestana === 'grupos')
+<div class="page-heading">
+    <div>
+        <h2>Grupos del centro</h2>
+        <p>Consulta los grupos asociados a este centro.</p>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        @if($grupos->isEmpty())
+        <p class="empty-state">
+            Este centro todavía no tiene grupos registrados.
+        </p>
+        @else
+        <div class="table-responsive">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Grupo</th>
+                        <th>Temporada</th>
+                        <th>Curso</th>
+                        <th>Plataforma</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach($grupos as $grupo)
+                    <tr>
+                        <td>{{ $grupo->nombre }}</td>
+                        <td>{{ $grupo->temporada_nombre }}</td>
+                        <td>{{ $grupo->curso_nombre }}</td>
+                        <td>{{ $grupo->plataforma_nombre ?? '—' }}</td>
+                        <td>
+                            <a href="{{ route('grupos.show', [
+                                $grupo->id,
+                                'return_to' => route('contactos.centros.show', [
+                                $centro->id,
+                                    'pestana' => 'grupos'
+                                    ])
+                                ]) }}" class="btn btn-secondary">
+                                Ver grupo
+                            </a>
+                        </td>
+                    </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+        @endif
+    </div>
+</div>
+@endif
+
 @endsection

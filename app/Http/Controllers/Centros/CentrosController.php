@@ -1,10 +1,13 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\Centros;
 
+use App\Http\Controllers\Controlador;
 use App\Models\Centros;
 use App\Models\Empresas;
 use App\Services\CentrosService;
+use App\Services\EspaciosService;
+use App\Services\HorariosCentroService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -13,7 +16,9 @@ class CentrosController extends Controlador
 {
     public function __construct(
         private readonly CentrosService $centrosService,
-        private readonly \App\Services\GruposService $gruposService
+        private readonly \App\Services\GruposService $gruposService,
+        private readonly EspaciosService $espaciosService,
+        private readonly HorariosCentroService $horariosCentroService
     ) {}
 
 
@@ -37,7 +42,6 @@ class CentrosController extends Controlador
         ]);
     }
 
-
     //.................................. store ....................................................
     public function store(Request $request): RedirectResponse
     {
@@ -53,13 +57,54 @@ class CentrosController extends Controlador
             ->with('success', 'Centro creado correctamente.');
     }
 
-
     //.................................. show ....................................................
-    public function show(int $id): View
+    public function show(Request $request, int $id): View
     {
-        return view('centros.show', [
-            'centro' => $this->centrosService->obtener($id),
-        ]);
+        $puedeVerGrupos = auth()->user()?->can('grupos.ver', $id) ?? false;
+
+        $pestanas = [
+            'datos' => 'Datos',
+            'contactos' => 'Contactos',
+            'horarios' => 'Horarios',
+            'espacios' => 'Espacios',
+        ];
+
+        if ($puedeVerGrupos) {
+            $pestanas['grupos'] = 'Grupos';
+        }
+
+        $pestana = $request->query('pestana', 'datos');
+
+        if (!array_key_exists($pestana, $pestanas)) {
+            $pestana = 'datos';
+        }
+
+        $centro = $this->centrosService->obtener($id);
+
+        $espacios = collect();
+        $horarios = collect();
+        $grupos = collect();
+
+        if ($pestana === 'horarios') {
+            $horarios = $this->horariosCentroService->listar($id);
+        }
+
+        if ($pestana === 'espacios') {
+            $espacios = $this->espaciosService->listarPorCentro($id);
+        }
+
+        if ($pestana === 'grupos') {
+            $grupos = $this->gruposService->listarPorCentro($id);
+        }
+
+        return view('centros.show', compact(
+            'centro',
+            'pestanas',
+            'pestana',
+            'espacios',
+            'horarios',
+            'grupos'
+        ));
     }
 
     //.................................. grupos ....................................................

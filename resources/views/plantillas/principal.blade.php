@@ -20,7 +20,13 @@ $colorPrincipal = $empresa?->color_principal ?: '#0d6efd';
     {{-- Color principal de la empresa --}}
     <style>
         :root {
-            --primary: {{ $colorPrincipal }};
+            --primary: {
+                    {
+                    $colorPrincipal
+                }
+            }
+
+            ;
         }
     </style>
 </head>
@@ -89,17 +95,21 @@ $colorPrincipal = $empresa?->color_principal ?: '#0d6efd';
 
             {{-- Sección de Facturación. Solo para quien puede ver la facturación. --}}
             @can('facturas.ver')
-                <div class="nav-label">Facturación</div>
-                <a class="nav-link {{ request()->routeIs('facturas.*') ? 'active' : '' }}" href="{{ route('facturas.index') }}">
-                    <span class="nav-icon">▤</span> Facturas
-                </a>
-                <a class="nav-link {{ request()->routeIs('tarifas.*') ? 'active' : '' }}" href="{{ route('tarifas.index') }}">
-                    <span class="nav-icon">€</span> Tarifas
-                </a>
-                <a class="nav-link {{ request()->routeIs('descuentos.*') ? 'active' : '' }}" href="{{ route('descuentos.index') }}">
-                    <span class="nav-icon">%</span> Descuentos
-                </a>
+            <div class="nav-label">Facturación</div>
+            <a class="nav-link {{ request()->routeIs('facturas.*') ? 'active' : '' }}" href="{{ route('facturas.index') }}">
+                <span class="nav-icon">▤</span> Facturas
+            </a>
+            <a class="nav-link {{ request()->routeIs('tarifas.*') ? 'active' : '' }}" href="{{ route('tarifas.index') }}">
+                <span class="nav-icon">€</span> Tarifas
+            </a>
+            <a class="nav-link {{ request()->routeIs('descuentos.*') ? 'active' : '' }}" href="{{ route('descuentos.index') }}">
+                <span class="nav-icon">%</span> Descuentos
+            </a>
             @endcan
+
+            <a class="nav-link {{ request()->routeIs('pagos.*') ? 'active' : '' }}" href="{{ route('pagos.index') }}">
+                <span class="nav-icon">✓</span> Pagos
+            </a>
 
 
             {{-- NUEVO: sección de Alumnos y tutores del menú. --}}
@@ -165,6 +175,18 @@ $colorPrincipal = $empresa?->color_principal ?: '#0d6efd';
                 href="{{ route('grupos.index') }}">
                 <span class="nav-icon">▣</span> Grupos
             </a>
+            @can('sesiones.ver')
+            <a class="nav-link {{ request()->routeIs('sesiones.*') ? 'active' : '' }}"
+                href="{{ route('sesiones.index') }}">
+                <span class="nav-icon">â–¦</span> Sesiones
+            </a>
+            @endcan
+            @canany(['reservas.ver', 'reservas.editar'])
+            <a class="nav-link {{ request()->routeIs('reservas.*') ? 'active' : '' }}"
+                href="{{ route('reservas.periodicas.create') }}">
+                <span class="nav-icon">▦</span> Reservas
+            </a>
+            @endcanany
 
             {{-- Sección de Temporadas --}}
             <div class="nav-label">Temporadas</div>
@@ -201,8 +223,8 @@ $colorPrincipal = $empresa?->color_principal ?: '#0d6efd';
                 {{-- Buscador global (mejora 2): se puede usar desde cualquier pantalla. --}}
                 <form class="topbar-search" method="GET" action="{{ route('buscar') }}" role="search">
                     <input class="form-control" type="search" name="q" aria-label="Buscar"
-                           value="{{ request()->routeIs('buscar') ? request('q') : '' }}"
-                           placeholder="Buscar alumno, DNI, teléfono, curso…">
+                        value="{{ request()->routeIs('buscar') ? request('q') : '' }}"
+                        placeholder="Buscar alumno, DNI, teléfono, curso…">
                 </form>
 
                 @if ($empresa)
