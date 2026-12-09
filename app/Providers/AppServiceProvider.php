@@ -8,12 +8,26 @@ use App\Models\Usuarios; // nuevo de SCRUM-187
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
+use App\Services\Liquidaciones\LiquidacionStrategyFactory;
+use App\Services\Liquidaciones\Strategies\BrutoAnualStrategy;
+use App\Services\Liquidaciones\Strategies\CursoCerradoStrategy;
+use App\Services\Liquidaciones\Strategies\FijoMensualStrategy;
+use App\Services\Liquidaciones\Strategies\HoraDiferenciadaStrategy;
+use App\Services\Liquidaciones\Strategies\HoraSimpleStrategy;
 
 class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        // Servicios de dominio futuros.
+        $this->app->singleton(LiquidacionStrategyFactory::class, function () {
+            return new LiquidacionStrategyFactory([
+                new HoraSimpleStrategy(),
+                new HoraDiferenciadaStrategy(),
+                new FijoMensualStrategy(),
+                new BrutoAnualStrategy(),
+                new CursoCerradoStrategy(),
+            ]);
+        });
     }
 
     public function boot(): void
@@ -30,7 +44,7 @@ class AppServiceProvider extends ServiceProvider
             $tienePermiso = DB::table('v_usuarios_permisos')
                 ->where('usuario_id', $usuario->id)
                 ->where('permiso', $permiso)
-                ->when($centroId, fn ($consulta) => $consulta->where(fn ($donde) => $donde
+                ->when($centroId, fn($consulta) => $consulta->where(fn($donde) => $donde
                     ->whereNull('centro_id')
                     ->orWhere('centro_id', $centroId)))
                 ->exists();
@@ -39,7 +53,7 @@ class AppServiceProvider extends ServiceProvider
             return $tienePermiso ? true : null;
         });
 
-      /*  // Para cada $this->authorize('algo'), comprobamos si el usuario conectado
+        /*  // Para cada $this->authorize('algo'), comprobamos si el usuario conectado
         // tiene ese permiso a través de alguno de sus roles vigentes.
         Gate::before(function ($user, string $ability) {
             $tienePermiso = DB::table('usuario_rol')

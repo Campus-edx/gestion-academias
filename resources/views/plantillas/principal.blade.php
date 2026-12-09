@@ -107,6 +107,22 @@ $colorPrincipal = $empresa?->color_principal ?: '#0d6efd';
             </a>
             @endcan
 
+            {{-- Así cuentas/admin ven "Liquidaciones" y el profesor ve "Mis liquidaciones". --}}
+            @can('liquidaciones.editar')
+                <li class="nav-item">
+                    <a class="nav-link {{ request()->routeIs('liquidaciones.index') || request()->routeIs('liquidaciones.create') || request()->routeIs('liquidaciones.show') || request()->routeIs('liquidaciones.horas.*') ? 'active' : '' }}" href="{{ route('liquidaciones.index') }}">
+                        <span class="nav-icon">🧾</span> Liquidaciones
+                    </a>
+                </li>
+            @endcan
+            @can('liquidaciones.profesor')
+                <li class="nav-item">
+                    <a class="nav-link {{ request()->routeIs('liquidaciones.profesor.*') ? 'active' : '' }}" href="{{ route('liquidaciones.profesor.index') }}">
+                        <span class="nav-icon">📄</span> Mis liquidaciones
+                    </a>
+                </li>
+            @endcan
+
             <a class="nav-link {{ request()->routeIs('pagos.*') ? 'active' : '' }}" href="{{ route('pagos.index') }}">
                 <span class="nav-icon">✓</span> Pagos
             </a>

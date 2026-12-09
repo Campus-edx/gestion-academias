@@ -7,6 +7,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 // Modelo ProfesorEmpresa: representa la tabla "profesor_empresa".
 // Cada fila es una VINCULACIÓN de un profesor con una empresa durante un periodo:
@@ -29,6 +30,7 @@ class ProfesorEmpresa extends Model
         'fecha_fin',          // Vacía = sigue vigente.
         'persona_id_created',
         'persona_id_updated',
+        'tipo_vinculacion_id',
     ];
 
     protected function casts(): array
@@ -61,7 +63,7 @@ class ProfesorEmpresa extends Model
         $hoy = now()->toDateString();
 
         return $consulta->where('fecha_inicio', '<=', $hoy)
-            ->where(fn ($q) => $q->whereNull('fecha_fin')->orWhere('fecha_fin', '>=', $hoy));
+            ->where(fn($q) => $q->whereNull('fecha_fin')->orWhere('fecha_fin', '>=', $hoy));
     }
 
     // true si la vinculación vale hoy (para pintar "Vigente" o "Cerrada" en la ficha).
@@ -70,5 +72,27 @@ class ProfesorEmpresa extends Model
         $hoy = now()->startOfDay();
 
         return $this->fecha_inicio <= $hoy && ($this->fecha_fin === null || $this->fecha_fin >= $hoy);
+    }
+
+    public function tipoVinculacion(): BelongsTo
+    {
+        return $this->belongsTo(TiposVinculacion::class, 'tipo_vinculacion_id');
+    }
+
+    public function condicionesEconomicas(): HasMany
+    {
+        return $this->hasMany(CondicionesEconomicas::class, 'profesor_empresa_id');
+    }
+
+    public function condicionVigente(): ?CondicionesEconomicas
+    {
+        $hoy = now()->toDateString();
+
+        return $this->condicionesEconomicas()
+            ->where('activo', true)
+            ->where('fecha_inicio', '<=', $hoy)
+            ->where(fn($q) => $q->whereNull('fecha_fin')->orWhere('fecha_fin', '>=', $hoy))
+            ->orderByDesc('fecha_inicio')
+            ->first();
     }
 }
